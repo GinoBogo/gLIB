@@ -7,4 +7,4 @@ function DeleteItem {
     if ((Test-Path $name) -eq $true ) { Remove-Item $name -Recurse }
 }
 
-DeleteItem("./test/build")
+DeleteItem("./tests/build")
