@@ -1,8 +1,9 @@
+#include <fmt/format.h>
+
+#include <functional>
+
 #include "GLogger.hpp"
 #include "GMeasure.hpp"
-
-#include <fmt/core.h>
-#include <functional>
 
 int multiply(int x, int res[], int res_size) {
     int carry = 0;

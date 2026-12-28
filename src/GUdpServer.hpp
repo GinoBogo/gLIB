@@ -42,7 +42,7 @@ class GUdpServer {
     GBuffer *m_buffer{nullptr};
     bool     m_is_ready{false};
 
-    struct sockaddr_storage m_peer_addr {};
+    struct sockaddr_storage m_peer_addr{};
 
     socklen_t m_peer_addr_len{sizeof(struct sockaddr_storage)};
 };

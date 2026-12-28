@@ -9,14 +9,13 @@ static void BM_if_else_decision(benchmark::State& state) {
     auto buffer_id{A};
 
     for (auto _ : state) {
-        char* focus;
-        char* after;
+        char *focus;
+        char *after;
 
         if (buffer_id == A) {
             focus = buffer_A;
             after = buffer_B;
-        }
-        else {
+        } else {
             focus = buffer_B;
             after = buffer_A;
         }
@@ -36,8 +35,8 @@ static void BM_array_decision(benchmark::State& state) {
     auto buffer_id{A};
 
     struct TBuffer {
-        char* focus;
-        char* after;
+        char *focus;
+        char *after;
     };
 
     TBuffer array[2];

@@ -38,7 +38,11 @@ class GFFT {
         }
     }
 
-    ~GFFT() { fftw_destroy_plan(m_plan); }
+    ~GFFT() {
+        if (m_plan != nullptr) {
+            fftw_destroy_plan(m_plan);
+        }
+    }
 
     template <typename T = double>
     bool SetSignal(T *signal_buffer, size_t signal_length) {
@@ -54,6 +58,9 @@ class GFFT {
 
     template <typename OP>
     void Execute() {
+        if (m_plan == nullptr) {
+            return;
+        }
         fftw_execute(m_plan);
 
         if constexpr (std::is_same_v<OP, G::FFT::OP_NORMAL>) {

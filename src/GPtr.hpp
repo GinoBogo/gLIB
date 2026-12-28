@@ -24,14 +24,34 @@ class GPtr {
    public:
     GPtr(T *ptr) { m_ptr = ptr; }
 
-    ~GPtr() {
+    ~GPtr() { reset(); }
+
+    void reset() {
         static_assert(!std::is_void_v<T>, "can't delete pointer to incomplete type");
 
+        if (m_ptr == nullptr) {
+            return;
+        }
         if constexpr (std::is_same_v<K, G::Ptr::K_ARRAY>) {
             delete[] m_ptr;
         } else {
             delete m_ptr;
         }
+        m_ptr = nullptr;
+    }
+
+    GPtr(const GPtr&)            = delete;
+    GPtr& operator=(const GPtr&) = delete;
+
+    GPtr(GPtr&& other) noexcept : m_ptr(other.m_ptr) { other.m_ptr = nullptr; }
+
+    GPtr& operator=(GPtr&& other) noexcept {
+        if (this != &other) {
+            reset();
+            m_ptr       = other.m_ptr;
+            other.m_ptr = nullptr;
+        }
+        return *this;
     }
 
     T *operator()() const { return m_ptr; }

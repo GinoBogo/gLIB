@@ -32,7 +32,8 @@ static void logError_gai_strerror(const char *file, size_t line, int error_code)
 }
 
 GUdpServer::GUdpServer(const std::string& local_addr, uint16_t local_port) {
-    struct addrinfo hints, *res;
+    struct addrinfo  hints{};
+    struct addrinfo *res{nullptr};
 
     bzero(&hints, sizeof(hints));
     hints.ai_family   = AF_INET;
@@ -60,6 +61,8 @@ GUdpServer::GUdpServer(const std::string& local_addr, uint16_t local_port) {
 
     if (bind(m_socket_fd, res->ai_addr, res->ai_addrlen) == -1) {
         logError_strerror(__FILE__, __LINE__, errno);
+        close(m_socket_fd);
+        m_socket_fd = -1;
         goto free_and_exit;
     }
 
@@ -67,7 +70,9 @@ GUdpServer::GUdpServer(const std::string& local_addr, uint16_t local_port) {
     m_is_ready = true;
 
 free_and_exit:
-    freeaddrinfo(res);
+    if (res != nullptr) {
+        freeaddrinfo(res);
+    }
 }
 
 GUdpServer::~GUdpServer() {
@@ -101,6 +106,9 @@ bool GUdpServer::Receive(GBuffer *dst_buffer) {
         logError_not_ready(__FILE__, __LINE__);
         return false;
     }
+    if (dst_buffer == nullptr) {
+        return false;
+    }
 
     auto _addr = (struct sockaddr *)&m_peer_addr;
     auto bytes{recvfrom(m_socket_fd, dst_buffer->data(), dst_buffer->size(), 0, _addr, &m_peer_addr_len)};
@@ -109,12 +117,15 @@ bool GUdpServer::Receive(GBuffer *dst_buffer) {
         return false;
     }
 
-    return m_buffer->SetUsed(static_cast<size_t>(bytes));
+    return dst_buffer->SetUsed(static_cast<size_t>(bytes));
 }
 
 bool GUdpServer::Receive(void *dst_buffer, size_t *dst_bytes) {
     if (!m_is_ready) {
         logError_not_ready(__FILE__, __LINE__);
+        return false;
+    }
+    if (dst_buffer == nullptr || dst_bytes == nullptr) {
         return false;
     }
 
@@ -150,6 +161,9 @@ bool GUdpServer::Send(GBuffer *src_buffer) {
         logError_not_ready(__FILE__, __LINE__);
         return false;
     }
+    if (src_buffer == nullptr) {
+        return false;
+    }
 
     auto _addr = (struct sockaddr *)&m_peer_addr;
     auto bytes{sendto(m_socket_fd, src_buffer->data(), src_buffer->used(), 0, _addr, m_peer_addr_len)};
@@ -164,6 +178,9 @@ bool GUdpServer::Send(GBuffer *src_buffer) {
 bool GUdpServer::Send(void *src_buffer, size_t src_bytes) {
     if (!m_is_ready) {
         logError_not_ready(__FILE__, __LINE__);
+        return false;
+    }
+    if (src_buffer == nullptr) {
         return false;
     }
 

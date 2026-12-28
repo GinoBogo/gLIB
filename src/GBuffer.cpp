@@ -8,7 +8,7 @@
 
 #include "GBuffer.hpp"
 
-#include <fmt/core.h> // format
+#include <fmt/format.h> // format
 
 #include <cstdlib> // free, malloc, size_t
 #include <cstring> // memcpy, memset
@@ -16,8 +16,18 @@
 #include "GLogger.hpp" // LOG_WRITE, error
 
 GBuffer::GBuffer(size_t bytes) {
+    if (bytes == 0) {
+        bytes = 1;
+    }
     m_size = bytes;
     m_data = static_cast<char *>(std::malloc(m_size));
+    if (m_data == nullptr) {
+        m_size = 0;
+        m_next = nullptr;
+        m_rest = 0;
+        m_used = 0;
+        return;
+    }
     Zeros();
 }
 
@@ -26,12 +36,18 @@ GBuffer::~GBuffer() {
 }
 
 void GBuffer::Clear() {
+    if (m_data == nullptr) {
+        return;
+    }
     m_next = m_data;
     m_rest = m_size;
     m_used = 0;
 }
 
 void GBuffer::Zeros() {
+    if (m_data == nullptr) {
+        return;
+    }
     m_next = m_data;
     m_rest = m_size;
     m_used = 0;
@@ -39,7 +55,7 @@ void GBuffer::Zeros() {
 }
 
 bool GBuffer::Read(void *dst_buffer, size_t dst_bytes) {
-    if (dst_bytes <= m_size || dst_buffer == nullptr) {
+    if (m_data != nullptr && dst_bytes <= m_size && dst_buffer != nullptr) {
         std::memcpy(dst_buffer, m_data, dst_bytes);
         m_next = m_data + dst_bytes;
         m_rest = m_size - dst_bytes;
@@ -51,7 +67,7 @@ bool GBuffer::Read(void *dst_buffer, size_t dst_bytes) {
 }
 
 bool GBuffer::ReadNext(void *dst_buffer, size_t dst_bytes, bool *is_empty) {
-    if (dst_bytes <= m_rest || dst_buffer == nullptr || is_empty == nullptr) {
+    if (m_data != nullptr && dst_bytes <= m_rest && dst_buffer != nullptr && is_empty != nullptr) {
         std::memcpy(dst_buffer, m_next, dst_bytes);
         m_next += dst_bytes;
         m_rest -= dst_bytes;
@@ -65,7 +81,7 @@ bool GBuffer::ReadNext(void *dst_buffer, size_t dst_bytes, bool *is_empty) {
 }
 
 bool GBuffer::Write(const void *src_buffer, size_t src_bytes) {
-    if (src_bytes <= m_size || src_buffer == nullptr) {
+    if (m_data != nullptr && src_bytes <= m_size && src_buffer != nullptr) {
         std::memcpy(m_data, src_buffer, src_bytes);
         m_next = m_data + src_bytes;
         m_rest = m_size - src_bytes;
@@ -77,7 +93,7 @@ bool GBuffer::Write(const void *src_buffer, size_t src_bytes) {
 }
 
 bool GBuffer::WriteNext(const void *src_buffer, size_t src_bytes, bool *is_full) {
-    if (src_bytes <= m_rest || src_buffer == nullptr || is_full == nullptr) {
+    if (m_data != nullptr && src_bytes <= m_rest && src_buffer != nullptr && is_full != nullptr) {
         std::memcpy(m_next, src_buffer, src_bytes);
         m_next += src_bytes;
         m_rest -= src_bytes;
@@ -91,7 +107,7 @@ bool GBuffer::WriteNext(const void *src_buffer, size_t src_bytes, bool *is_full)
 }
 
 bool GBuffer::SetUsed(size_t bytes) {
-    if (bytes > m_size) {
+    if (m_data == nullptr || bytes > m_size) {
         LOG_WRITE(error, fmt::format("\"{}(...)\" has wrong arguments", __func__));
         return false;
     }
@@ -102,6 +118,10 @@ bool GBuffer::SetUsed(size_t bytes) {
 }
 
 bool GBuffer::ShiftNext(long bytes) {
+    if (m_data == nullptr) {
+        LOG_WRITE(error, fmt::format("\"{}(...)\" has wrong arguments", __func__));
+        return false;
+    }
     auto used{static_cast<long>(m_used) + bytes};
     if (used < 0 || used > static_cast<long>(m_size)) {
         LOG_WRITE(error, fmt::format("\"{}(...)\" has wrong arguments", __func__));

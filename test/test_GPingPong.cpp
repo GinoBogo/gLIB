@@ -1,9 +1,12 @@
+#include <fmt/format.h>
+
+#include <chrono>
+#include <cstdio>
+#include <fstream>
+#include <thread>
+
 #include "GLogger.hpp"
 #include "GPingPong.hpp"
-
-#include <cstdio>
-#include <fmt/core.h>
-#include <fstream>
 
 void fileWriter(GPingPong::WorkerArgs *args) {
     if (args != nullptr) {

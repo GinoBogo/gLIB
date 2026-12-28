@@ -32,7 +32,8 @@ static void logError_gai_strerror(const char *file, size_t line, int error_code)
 }
 
 GUdpClient::GUdpClient(const std::string& remote_addr, uint16_t remote_port) {
-    struct addrinfo hints, *res;
+    struct addrinfo  hints{};
+    struct addrinfo *res{nullptr};
 
     bzero(&hints, sizeof(hints));
     hints.ai_family   = AF_INET;
@@ -60,6 +61,8 @@ GUdpClient::GUdpClient(const std::string& remote_addr, uint16_t remote_port) {
 
     if (connect(m_socket_fd, res->ai_addr, res->ai_addrlen) == -1) {
         logError_strerror(__FILE__, __LINE__, errno);
+        close(m_socket_fd);
+        m_socket_fd = -1;
         goto free_and_exit;
     }
 
@@ -67,7 +70,9 @@ GUdpClient::GUdpClient(const std::string& remote_addr, uint16_t remote_port) {
     m_is_ready = true;
 
 free_and_exit:
-    freeaddrinfo(res);
+    if (res != nullptr) {
+        freeaddrinfo(res);
+    }
 }
 
 GUdpClient::~GUdpClient() {
@@ -100,6 +105,9 @@ bool GUdpClient::Receive(GBuffer *dst_buffer) {
         logError_not_ready(__FILE__, __LINE__);
         return false;
     }
+    if (dst_buffer == nullptr) {
+        return false;
+    }
 
     auto bytes{recv(m_socket_fd, dst_buffer->data(), dst_buffer->size(), 0)};
     if (bytes == -1) {
@@ -113,6 +121,9 @@ bool GUdpClient::Receive(GBuffer *dst_buffer) {
 bool GUdpClient::Receive(void *dst_buffer, size_t *dst_bytes) {
     if (!m_is_ready) {
         logError_not_ready(__FILE__, __LINE__);
+        return false;
+    }
+    if (dst_buffer == nullptr || dst_bytes == nullptr) {
         return false;
     }
 
@@ -146,6 +157,9 @@ bool GUdpClient::Send(GBuffer *src_buffer) {
         logError_not_ready(__FILE__, __LINE__);
         return false;
     }
+    if (src_buffer == nullptr) {
+        return false;
+    }
 
     auto bytes{send(m_socket_fd, src_buffer->data(), src_buffer->used(), 0)};
     if (bytes == -1) {
@@ -159,6 +173,9 @@ bool GUdpClient::Send(GBuffer *src_buffer) {
 bool GUdpClient::Send(void *src_buffer, size_t src_bytes) {
     if (!m_is_ready) {
         logError_not_ready(__FILE__, __LINE__);
+        return false;
+    }
+    if (src_buffer == nullptr) {
         return false;
     }
 

@@ -1,13 +1,13 @@
 #include <benchmark/benchmark.h>
 #include <string.h>
 
-void filename_index(char* dst_filename, const char* src_filename, size_t index) {
+void filename_index(char *dst_filename, const char *src_filename, size_t index) {
     strcpy(dst_filename, src_filename);
     strcpy(dst_filename + strlen(dst_filename), "_000000.bin");
     auto pos{strlen(dst_filename) - 5};
     while (index > 0) {
-        dst_filename[pos--]  = '0' + (index % 10);
-        index               /= 10;
+        dst_filename[pos--] = '0' + (index % 10);
+        index /= 10;
     }
 }
 

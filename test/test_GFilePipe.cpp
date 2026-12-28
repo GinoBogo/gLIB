@@ -1,7 +1,10 @@
+#include <fmt/format.h>
+
+#include <chrono>
+#include <thread>
+
 #include "GFilePipe.hpp"
 #include "GLogger.hpp"
-
-#include <fmt/core.h>
 
 int main() {
     LOG_WRITE(trace, fmt::format("\"{}\" process STARTED", __func__));

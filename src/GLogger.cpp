@@ -8,8 +8,12 @@
 
 #include "GLogger.hpp"
 
-#include <fmt/chrono.h> // localtime
+#include <fmt/chrono.h> // chrono formatting
+#include <fmt/format.h> // format
 
+#include <algorithm>  // min
+#include <cstring>    // memcpy, memset, strnlen
+#include <ctime>      // localtime
 #include <filesystem> // path
 #include <fstream>    // ofstream
 #include <iostream>   // cout, endl
@@ -27,7 +31,11 @@ namespace GLogger {
         auto us{std::chrono::duration_cast<std::chrono::microseconds>(tp.time_since_epoch()) % 1'000'000};
         auto tt{std::chrono::system_clock::to_time_t(tp)};
 
-        return fmt::format("{:%Y-%m-%d %H:%M:%S}.{:06d}", fmt::localtime(tt), us.count());
+        auto tm{std::localtime(&tt)};
+        if (tm == nullptr) {
+            return fmt::format("{}.{}", tp.time_since_epoch().count(), us.count());
+        }
+        return fmt::format("{:%Y-%m-%d %H:%M:%S}.{:06d}", *tm, us.count());
     }
 
     void Initialize(const std::string& filename) {
@@ -59,15 +67,15 @@ namespace GLogger {
         fout.flush();
     }
 
-    // WARNING: unsafe function
+    // WARNING: unsafe function (dst must have capacity >= span + 1)
     char *AlignText(Alignment mode, const char *src, char *dst, size_t span, char filler) {
         if (src == nullptr || dst == nullptr) {
             return nullptr;
         }
 
-        memset(dst, filler, span);
+        std::memset(dst, filler, span);
         size_t dst_shift = 0;
-        size_t src_len   = strnlen(src, span);
+        size_t src_len   = ::strnlen(src, span);
 
         switch (mode) {
             case right:
@@ -84,8 +92,8 @@ namespace GLogger {
         }
 
         src_len = std::min(src_len, span - dst_shift);
-        memcpy(dst + dst_shift, src, src_len);
-        dst[span] = 0;
+        std::memcpy(dst + dst_shift, src, src_len);
+        dst[span] = '\0';
 
         return dst;
     }

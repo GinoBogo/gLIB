@@ -8,7 +8,7 @@
 
 #include "GConfig.hpp"
 
-#include <fmt/core.h> // format
+#include <fmt/format.h> // format
 
 #include "GLogger.hpp" // LOG_WRITE, error, trace, warning
 

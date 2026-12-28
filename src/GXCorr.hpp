@@ -105,7 +105,7 @@ class GXCorr {
 
     template <typename T = double>
     bool GetResultX(T *result_buffer, size_t result_length) {
-        if (result_length == X_NUM) {
+        if (result_length == 2 * X_NUM) {
             for (size_t i{0}; i < X_NUM; ++i) {
                 if constexpr (std::is_floating_point_v<T>) {
                     result_buffer[2 * i + 0] = m_result_X[i][0];

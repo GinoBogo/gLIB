@@ -6,6 +6,9 @@
 /// \copyright This file is released under the MIT license
 ////////////////////////////////////////////////////////////////////////////////
 
+#ifndef GMEASURE_HPP
+#define GMEASURE_HPP
+
 #include <chrono> // duration_cast, microseconds, milliseconds, nanoseconds, system_clock
 #include <utility>
 
@@ -37,3 +40,5 @@ struct GMeasure {
         return std::chrono::duration_cast<std::chrono::nanoseconds>(T1 - T0).count();
     }
 };
+
+#endif // GMEASURE_HPP

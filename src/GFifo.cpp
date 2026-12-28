@@ -18,6 +18,15 @@ typedef union {
 
 GFifo::GFifo(size_t bytes, size_t depth) : m_bytes(bytes + sizeof(size_t)), m_depth(depth) {
     m_data = static_cast<char *>(std::malloc(m_bytes * m_depth));
+    if (m_data == nullptr) {
+        m_iR        = 0;
+        m_iW        = 0;
+        m_free      = 0;
+        m_used      = 0;
+        m_overflow  = 0;
+        m_underflow = 0;
+        return;
+    }
     zeros();
 }
 
@@ -60,22 +69,24 @@ void GFifo::Zeros() {
 
 bool GFifo::Push(void *src_buffer, size_t src_bytes) {
     auto result{false};
+    if (m_data == nullptr) {
+        return false;
+    }
     if (src_buffer != nullptr && src_bytes <= (m_bytes - sizeof(size_t))) {
-        size_ptr __dst;
         {
             const std::lock_guard<std::mutex> lock(m_mutex);
             if (m_free > 0) {
                 --m_free;
                 ++m_used;
 
-                __dst.ptr = m_data + (m_iW * m_bytes);
+                char *slot = m_data + (m_iW * m_bytes);
 
                 if (++m_iW == m_depth) {
                     m_iW = 0;
                 }
 
-                *__dst.size = src_bytes;
-                memcpy(__dst.ptr + sizeof(size_t), src_buffer, src_bytes);
+                std::memcpy(slot, &src_bytes, sizeof(size_t));
+                std::memcpy(slot + sizeof(size_t), src_buffer, src_bytes);
                 result = true;
             } else {
                 ++m_overflow;
@@ -87,22 +98,24 @@ bool GFifo::Push(void *src_buffer, size_t src_bytes) {
 
 bool GFifo::Pop(void *dst_buffer, size_t *dst_bytes) {
     auto result{false};
+    if (m_data == nullptr) {
+        return false;
+    }
     if (dst_buffer != nullptr && dst_bytes != nullptr) {
-        size_ptr __src;
         {
             const std::lock_guard<std::mutex> lock(m_mutex);
             if (m_used > 0) {
                 ++m_free;
                 --m_used;
 
-                __src.ptr = m_data + (m_iR * m_bytes);
+                char *slot = m_data + (m_iR * m_bytes);
 
                 if (++m_iR == m_depth) {
                     m_iR = 0;
                 }
 
-                *dst_bytes = *__src.size;
-                memcpy(dst_buffer, __src.ptr + sizeof(size_t), *dst_bytes);
+                std::memcpy(dst_bytes, slot, sizeof(size_t));
+                std::memcpy(dst_buffer, slot + sizeof(size_t), *dst_bytes);
                 result = true;
             } else {
                 ++m_underflow;

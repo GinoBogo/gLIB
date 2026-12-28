@@ -9,6 +9,7 @@
 #ifndef GCIRCULARBUFFER_HPP
 #define GCIRCULARBUFFER_HPP
 
+#include <cassert> // assert
 #include <cstddef> // size_t
 #include <vector>  // vector
 
@@ -28,9 +29,7 @@ class GCircularBuffer {
     bool           m_full{false};
 
    public:
-    explicit GCircularBuffer() : m_buffer(N), m_size(N) {
-        static_assert((N & (N - 1)) == 0, "Buffer size must be a power of 2");
-    }
+    explicit GCircularBuffer() : m_buffer(N), m_size(N) { static_assert((N & (N - 1)) == 0, "Buffer size must be a power of 2"); }
 
     bool push() {
         if (m_full) {
@@ -133,9 +132,15 @@ class GCircularBuffer {
 
     [[nodiscard]] constexpr size_t capacity() const { return m_size; }
 
-    T& operator[](size_t index) { return m_buffer[(m_tail + index) & (m_size - 1)]; } // valid for power of 2 sizes
+    T& operator[](size_t index) {
+        assert(index < count());
+        return m_buffer[(m_tail + index) & (m_size - 1)];
+    } // valid for power of 2 sizes
 
-    const T& at(size_t index) const { return m_buffer[(m_tail + index) & (m_size - 1)]; } // valid for power of 2 sizes
+    const T& at(size_t index) const {
+        assert(index < count());
+        return m_buffer[(m_tail + index) & (m_size - 1)];
+    } // valid for power of 2 sizes
 };
 
 #endif // GCIRCULARBUFFER_HPP

@@ -8,7 +8,7 @@
 
 #include "GOptions.hpp"
 
-#include <fmt/core.h> // format
+#include <fmt/format.h> // format
 
 #include <filesystem> // exists, file_size, is_directory, is_regular_file, path
 #include <fstream>    // ifstream, ofstream
@@ -33,6 +33,9 @@ auto split = [](const std::string& data, const std::string& regex) {
 };
 
 auto join = [](const std::vector<std::string>& data, const std::string& delimiter) {
+    if (data.empty()) {
+        return std::string{};
+    }
     std::stringstream result;
 
     auto size{data.size() - 1};
@@ -47,6 +50,7 @@ auto join = [](const std::vector<std::string>& data, const std::string& delimite
 
 template <typename T>
 auto expand_and_check(const std::string& value, T& type) {
+    errno = 0;
     if (std::is_signed_v<T>) {
         auto n1{std::strtoll(value.c_str(), 0, 10)};
         auto n2{static_cast<T>(n1)};
@@ -295,8 +299,7 @@ GOptions::Sections GOptions::ToSections() {
             const auto label{join(lower, ".")};
             const auto _pair{Pair(label, it->value)};
 
-            auto found{std::find_if(
-                sections.begin(), sections.end(), [title](const Section s) { return (s.title == title); })};
+            auto found{std::find_if(sections.begin(), sections.end(), [title](const Section& s) { return (s.title == title); })};
             if (found == sections.end()) {
                 auto _section{Section(title)};
                 _section.pairs.push_back(_pair);
@@ -323,19 +326,21 @@ bool GOptions::Read(const std::string& filename) {
             while (std::getline(stream, line)) {
                 auto check_1{line.find("[")};
                 auto check_2{line.rfind("]")};
-                if (check_1 < check_2) {
+                if (check_1 != std::string::npos && check_2 != std::string::npos && check_1 < check_2) {
                     auto tokens{split(line, "[\\[\\] \\t]")};
-                    auto title{tokens[0]};
+                    if (!tokens.empty()) {
+                        auto title{tokens[0]};
 
-                    auto filter = [title](const Section s) { return (s.title == title); };
-                    auto found{std::find_if(sections.begin(), sections.end(), filter)};
-                    if (found == sections.end()) {
-                        auto section{Section(title)};
-                        sections.push_back(section);
+                        auto filter = [title](const Section& s) { return (s.title == title); };
+                        auto found{std::find_if(sections.begin(), sections.end(), filter)};
+                        if (found == sections.end()) {
+                            auto section{Section(title)};
+                            sections.push_back(section);
+                        }
                     }
                 } else {
                     auto tokens{split(line, "[= \\t]")};
-                    if (tokens.size() == 2) {
+                    if (tokens.size() == 2 && !sections.empty()) {
                         auto pair{Pair(tokens[0], tokens[1])};
                         auto last{--sections.end()};
                         last->pairs.push_back(pair);
@@ -428,6 +433,9 @@ bool GOptions::Write(const std::string& filename) {
 
     if (!std::filesystem::is_directory(filepath)) {
         auto stream{std::ofstream(filename)};
+        if (!stream.is_open()) {
+            return false;
+        }
         auto sections{ToSections()};
 
         for (const auto& section : sections) {

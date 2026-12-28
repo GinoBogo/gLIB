@@ -8,7 +8,7 @@
 
 #include "GUdpLink.hpp"
 
-#include <fmt/core.h> // format
+#include <fmt/format.h> // format
 
 #include "GLogger.hpp"    // Write, error
 #include "GUdpClient.hpp" // GUdpClient
@@ -35,10 +35,10 @@ template <typename T>
 GUdpLink<T>::~GUdpLink() {
     if (m_udp_link != nullptr) {
         if constexpr (std::is_same_v<T, MASTER>) {
-            delete (GUdpClient *)m_udp_link;
+            delete static_cast<GUdpClient *>(m_udp_link);
         }
         if constexpr (std::is_same_v<T, SLAVE>) {
-            delete (GUdpServer *)m_udp_link;
+            delete static_cast<GUdpServer *>(m_udp_link);
         }
     }
 }
@@ -48,10 +48,10 @@ bool GUdpLink<T>::is_ready() {
     auto check{false};
     if (m_udp_link != nullptr) {
         if constexpr (std::is_same_v<T, MASTER>) {
-            check = ((GUdpClient *)m_udp_link)->is_ready();
+            check = (static_cast<GUdpClient *>(m_udp_link))->is_ready();
         }
         if constexpr (std::is_same_v<T, SLAVE>) {
-            check = ((GUdpServer *)m_udp_link)->is_ready();
+            check = (static_cast<GUdpServer *>(m_udp_link))->is_ready();
         }
     }
     return check;
@@ -61,7 +61,7 @@ template <typename T>
 bool GUdpLink<T>::SendQuery_WaitReply(WorkerFunc func, WorkerArgs args) {
     auto check{false};
     if constexpr (std::is_same_v<T, MASTER>) {
-        auto udp_client{(GUdpClient *)m_udp_link};
+        auto udp_client{static_cast<GUdpClient *>(m_udp_link)};
 
         check = udp_client->Send(args.query_buffer);
         check = check & udp_client->Receive(args.reply_buffer);
@@ -77,7 +77,7 @@ template <typename T>
 bool GUdpLink<T>::WaitQuery_SendReply(WorkerFunc func, WorkerArgs args) {
     auto check{false};
     if constexpr (std::is_same_v<T, SLAVE>) {
-        auto udp_server{(GUdpServer *)m_udp_link};
+        auto udp_server{static_cast<GUdpServer *>(m_udp_link)};
 
         check = udp_server->Receive(args.query_buffer);
         check = check & func(args);

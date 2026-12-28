@@ -8,7 +8,7 @@
 
 #include "GPingPong.hpp"
 
-#include <fmt/core.h> // format
+#include <fmt/format.h> // format
 
 #include "GLogger.hpp"         // LOG_WRITE, error, info, trace
 #include "GThreadPriority.hpp" // get_priority, get_priority_range, set_priority
@@ -16,8 +16,7 @@
 #define PING 0
 #define PONG 1
 
-GPingPong::GPingPong(
-    size_t chunk_bytes, size_t chunks_number, StreamType stream_type, WorkerFunc worker_func, std::any *user_data)
+GPingPong::GPingPong(size_t chunk_bytes, size_t chunks_number, StreamType stream_type, WorkerFunc worker_func, std::any *user_data)
     : m_chunk_bytes{chunk_bytes}, m_chunks_number{chunks_number}, m_stream_type{stream_type} {
     m_buffer_pair[0].focus = new GBuffer(m_chunk_bytes * m_chunks_number);
     m_buffer_pair[0].after = new GBuffer(m_chunk_bytes * m_chunks_number);
@@ -39,15 +38,15 @@ GPingPong::GPingPong(
     m_worker_func                = worker_func;
 
     auto t_loop = [](ThreadArgs *t_args, WorkerArgs *w_args, WorkerFunc w_func) {
-        while (!*t_args->thread_exit) {
+        while (!t_args->thread_exit->load()) {
             std::unique_lock<std::mutex> lock(*t_args->thread_mutex);
-            t_args->thread_order->wait(lock, [t_args] { return *t_args->thread_exit || *t_args->thread_busy; });
+            t_args->thread_order->wait(lock, [t_args] { return t_args->thread_exit->load() || t_args->thread_busy->load(); });
 
-            if (!*t_args->thread_exit) {
+            if (!t_args->thread_exit->load()) {
                 w_func(w_args);
                 ++(*w_args->buffer_counter);
             }
-            *t_args->thread_busy = false;
+            t_args->thread_busy->store(false);
         }
     };
 
@@ -55,7 +54,10 @@ GPingPong::GPingPong(
 }
 
 GPingPong::~GPingPong() {
-    m_thread_exit = true;
+    {
+        std::lock_guard<std::mutex> lock(m_thread_mutex);
+        m_thread_exit = true;
+    }
     m_thread_order.notify_one();
 
     if (m_thread_loop.joinable()) {
@@ -130,10 +132,10 @@ bool GPingPong::UseNext(void *buffer, size_t bytes) {
         }
         if (!error_raised) {
             m_thread_order.notify_one();
-        }
 
-        _after->Clear();
-        m_buffer_pair_id = !m_buffer_pair_id;
+            _after->Clear();
+            m_buffer_pair_id = !m_buffer_pair_id;
+        }
     }
     return !error_raised;
 }

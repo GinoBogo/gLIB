@@ -1,7 +1,8 @@
-#include "../src/GUtils.hpp"
-
 #include <benchmark/benchmark.h>
+
 #include <cstring>
+
+#include "../src/GUtils.hpp"
 
 static void BM_memset_decision(benchmark::State& state) {
     char buffer_A[1024];

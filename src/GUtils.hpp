@@ -10,6 +10,7 @@
 #define GB_UTILS_H
 
 #include <cstddef> // size_t
+#include <cstdint> // uint8_t, uint16_t, uint32_t
 
 // *****************************************************************************
 // *****************************************************************************
@@ -18,10 +19,9 @@
 // *****************************************************************************
 
 // MASK-HELPER macros
-#define MASK_FROM_2_BOOL(b2, b1)     ((uint8_t)(b1) | ((uint8_t)(b2) << 1))
-#define MASK_FROM_3_BOOL(b3, b2, b1) ((uint8_t)(b1) | ((uint8_t)(b2) << 1) | ((uint8_t)(b3) << 2))
-#define MASK_FROM_4_BOOL(b4, b3, b2, b1) \
-    ((uint8_t)(b1) | ((uint8_t)(b2) << 1) | ((uint8_t)(b3) << 2) | ((uint8_t)(b4) << 3))
+#define MASK_FROM_2_BOOL(b2, b1)         ((uint8_t)(b1) | ((uint8_t)(b2) << 1))
+#define MASK_FROM_3_BOOL(b3, b2, b1)     ((uint8_t)(b1) | ((uint8_t)(b2) << 1) | ((uint8_t)(b3) << 2))
+#define MASK_FROM_4_BOOL(b4, b3, b2, b1) ((uint8_t)(b1) | ((uint8_t)(b2) << 1) | ((uint8_t)(b3) << 2) | ((uint8_t)(b4) << 3))
 
 // NIBBLE macros
 #define N_0000 0

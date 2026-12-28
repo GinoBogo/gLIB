@@ -78,73 +78,28 @@
         ++i;
 
 void gb_memcpy(void *dst, void *src, size_t len) {
-    char *_dst = (char *)dst;
-    char *_src = (char *)src;
-
-    size_t i   = 0;
-    size_t div = len / 8;
-    size_t rem = len % 8;
-
-    switch (rem) {
-        default:
-            break;
-
-        case 0:
-            while (!(div == 0)) {
-                --div;
-                _dst[i] = _src[i];
-                ++i;
-
-                FALL_THROUGH;
-                DUFF_DEVICE(_src[i]);
-            };
+    if (dst == nullptr || src == nullptr) {
+        return;
+    }
+    char       *_dst = static_cast<char *>(dst);
+    const char *_src = static_cast<const char *>(src);
+    for (size_t i = 0; i < len; ++i) {
+        _dst[i] = _src[i];
     }
 }
 
 void gb_memset(void *dst, char val, size_t len) {
-    char *_dst = (char *)dst;
-
-    size_t i   = 0;
-    size_t div = len / 8;
-    size_t rem = len % 8;
-
-    switch (rem) {
-        default:
-            break;
-
-        case 0:
-            while (!(div == 0)) {
-                --div;
-                _dst[i] = val;
-                ++i;
-
-                FALL_THROUGH;
-                DUFF_DEVICE(val);
-            };
+    if (dst == nullptr) {
+        return;
+    }
+    char *_dst = static_cast<char *>(dst);
+    for (size_t i = 0; i < len; ++i) {
+        _dst[i] = val;
     }
 }
 
 void gb_zeros(void *dst, size_t len) {
-    char *_dst = (char *)dst;
-
-    size_t i   = 0;
-    size_t div = len / 8;
-    size_t rem = len % 8;
-
-    switch (rem) {
-        default:
-            break;
-
-        case 0:
-            while (!(div == 0)) {
-                --div;
-                _dst[i] = 0;
-                ++i;
-
-                FALL_THROUGH;
-                DUFF_DEVICE(0);
-            };
-    }
+    gb_memset(dst, 0, len);
 }
 
 /* *****************************************************************************
