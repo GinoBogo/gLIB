@@ -1,5 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      GUdpLink.cpp
+/// \brief     Wraps a UDP client or server and pairs send/receive operations with a worker callback.
 /// \version   0.1
 /// \date      January 2021
 /// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
@@ -21,6 +22,7 @@ static void logError_invalid_call(const char *file, size_t line, const char *mod
     GLogger::Write(GLogger::error, file, line, msg);
 }
 
+/// \brief Creates a UDP client or server at the given address and port.
 template <typename T>
 GUdpLink<T>::GUdpLink(const std::string& addr, uint16_t port) {
     if constexpr (std::is_same_v<T, MASTER>) {
@@ -31,6 +33,7 @@ GUdpLink<T>::GUdpLink(const std::string& addr, uint16_t port) {
     }
 }
 
+/// \brief Destroys the wrapped UDP client or server.
 template <typename T>
 GUdpLink<T>::~GUdpLink() {
     if (m_udp_link != nullptr) {
@@ -43,6 +46,7 @@ GUdpLink<T>::~GUdpLink() {
     }
 }
 
+/// \brief Returns whether the wrapped UDP client or server is ready.
 template <typename T>
 bool GUdpLink<T>::is_ready() {
     auto check{false};
@@ -57,6 +61,7 @@ bool GUdpLink<T>::is_ready() {
     return check;
 }
 
+/// \brief Sends a query, waits for the reply, and invokes func with the reply contents.
 template <typename T>
 bool GUdpLink<T>::SendQuery_WaitReply(WorkerFunc func, WorkerArgs args) {
     auto check{false};
@@ -73,6 +78,7 @@ bool GUdpLink<T>::SendQuery_WaitReply(WorkerFunc func, WorkerArgs args) {
     return check;
 }
 
+/// \brief Waits for a query, invokes func with the query contents, and sends the reply.
 template <typename T>
 bool GUdpLink<T>::WaitQuery_SendReply(WorkerFunc func, WorkerArgs args) {
     auto check{false};

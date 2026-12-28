@@ -1,5 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      GThreadPriority.cpp
+/// \brief     Queries and changes the POSIX scheduling priority of the current or a given thread.
 /// \version   0.1
 /// \date      December 2020
 /// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
@@ -12,6 +13,7 @@
 
 namespace GThreadPriority {
 
+    /// \brief Returns the scheduling priority of the current thread.
     int get_priority() {
         int         pol;
         sched_param param;
@@ -19,6 +21,7 @@ namespace GThreadPriority {
         return param.sched_priority;
     }
 
+    /// \brief Returns the scheduling priority of the given thread.
     int get_priority(std::thread& thread) {
         int         pol;
         sched_param param;
@@ -26,6 +29,7 @@ namespace GThreadPriority {
         return param.sched_priority;
     }
 
+    /// \brief Returns the minimum and maximum scheduling priorities of the current thread.
     void get_priority_range(int *min_priority, int *max_priority) {
         int         pol;
         sched_param param;
@@ -34,6 +38,7 @@ namespace GThreadPriority {
         *max_priority = sched_get_priority_max(pol);
     }
 
+    /// \brief Returns the minimum and maximum scheduling priorities of the given thread.
     void get_priority_range(std::thread& thread, int *min_priority, int *max_priority) {
         int         pol;
         sched_param param;
@@ -42,6 +47,7 @@ namespace GThreadPriority {
         *max_priority = sched_get_priority_max(pol);
     }
 
+    /// \brief Sets the scheduling priority of the current thread and returns whether it succeeded.
     bool set_priority(int priority) {
         int         pol;
         sched_param param;
@@ -50,6 +56,7 @@ namespace GThreadPriority {
         return 0 == pthread_setschedparam(pthread_self(), pol, &param);
     }
 
+    /// \brief Sets the scheduling priority of the given thread and returns whether it succeeded.
     bool set_priority(std::thread& thread, int priority) {
         int         pol;
         sched_param param;

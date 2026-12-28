@@ -1,5 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      GOptions.cpp
+/// \brief     Manages named configuration options, sections, and pairs for INI-style files.
 /// \version   0.2
 /// \date      November 2020
 /// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
@@ -14,6 +15,7 @@
 #include <fstream>    // ifstream, ofstream
 #include <regex>      // regex, regex_match, sregex_token_iterator
 
+/// \brief Splits a string using a regular expression and returns the non-empty tokens.
 auto split = [](const std::string& data, const std::string& regex) {
     std::vector<std::string> tokens;
 
@@ -32,6 +34,7 @@ auto split = [](const std::string& data, const std::string& regex) {
     return tokens;
 };
 
+/// \brief Joins a list of strings with a delimiter and returns the result.
 auto join = [](const std::vector<std::string>& data, const std::string& delimiter) {
     if (data.empty()) {
         return std::string{};
@@ -48,6 +51,7 @@ auto join = [](const std::vector<std::string>& data, const std::string& delimite
     return result.str();
 };
 
+/// \brief Parses a numeric string into type T and returns whether the value is within range.
 template <typename T>
 auto expand_and_check(const std::string& value, T& type) {
     errno = 0;
@@ -71,6 +75,7 @@ auto expand_and_check(const std::string& value, T& type) {
     return false;
 }
 
+/// \brief Converts a string value to type T and reports whether the conversion succeeded.
 template <typename T>
 auto string_to_type(const std::string& value, bool& is_valid) {
     T type{};
@@ -191,6 +196,7 @@ auto string_to_type(const std::string& value, bool& is_valid) {
     return type;
 }
 
+/// \brief Returns all options as label-value pairs.
 GOptions::Pairs GOptions::ToPairs() {
     Pairs pairs{};
 
@@ -283,6 +289,7 @@ GOptions::Pairs GOptions::ToPairs() {
     return pairs;
 }
 
+/// \brief Groups options into titled sections based on dotted labels.
 GOptions::Sections GOptions::ToSections() {
     Sections sections{};
 
@@ -313,6 +320,7 @@ GOptions::Sections GOptions::ToSections() {
     return sections;
 }
 
+/// \brief Reads an INI-style option file and returns whether it was parsed successfully.
 bool GOptions::Read(const std::string& filename) {
     const auto filepath{std::filesystem::path(filename)};
 
@@ -428,6 +436,7 @@ jmp_insert_or_assign:
     return false;
 }
 
+/// \brief Writes all options to an INI-style file and returns whether it was written successfully.
 bool GOptions::Write(const std::string& filename) {
     const auto filepath{std::filesystem::path(filename)};
 
@@ -452,6 +461,7 @@ bool GOptions::Write(const std::string& filename) {
     return false;
 }
 
+/// \brief Merges all options from another GOptions object into this one.
 GOptions& GOptions::operator+=(const GOptions& options) {
     if (this != &options) {
         for (const auto& pair : options) {

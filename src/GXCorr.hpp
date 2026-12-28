@@ -1,5 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      GXCorr.hpp
+/// \brief     Computes cross-correlations between two signals using FFTW plans.
 /// \version   0.1
 /// \date      May 2021
 /// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
@@ -15,27 +16,33 @@
 
 namespace G::XCorr {
     // clang-format off
+    /// \brief Tag type selecting a normal cross-correlation result.
     struct OP_NORMAL  { bool _; };
+    /// \brief Tag type selecting a shifted cross-correlation result.
     struct OP_SHIFTED { bool _; };
 
     // clang-format on
 } // namespace G::XCorr
 
+/// \brief Computes cross-correlations between two signals using FFTW plans.
 template <size_t NUM>
 class GXCorr {
    public:
+    /// \brief Creates FFTW plans for the two input signals and the cross-correlation result.
     GXCorr() {
         m_plan_A = fftw_plan_dft_1d(X_NUM, m_signal_A, m_result_A, FFTW_FORWARD, FFTW_ESTIMATE);
         m_plan_B = fftw_plan_dft_1d(X_NUM, m_signal_B, m_result_B, FFTW_FORWARD, FFTW_ESTIMATE);
         m_plan_X = fftw_plan_dft_1d(X_NUM, m_signal_X, m_middle_X, FFTW_BACKWARD, FFTW_ESTIMATE);
     }
 
+    /// \brief Destroys the FFTW plans.
     ~GXCorr() {
         fftw_destroy_plan(m_plan_A);
         fftw_destroy_plan(m_plan_B);
         fftw_destroy_plan(m_plan_X);
     }
 
+    /// \brief Copies signal A into the transform input, zero-pads it, and executes the forward plan.
     template <typename T = double>
     bool SetSignalA(T *signal_buffer, size_t signal_length) {
         if (!(signal_length & 1) && (signal_length <= 2 * NUM)) {
@@ -54,6 +61,7 @@ class GXCorr {
         return false;
     }
 
+    /// \brief Copies signal B into the transform input, zero-pads it, and executes the forward plan.
     template <typename T = double>
     bool SetSignalB(T *signal_buffer, size_t signal_length) {
         if (!(signal_length & 1) && (signal_length <= 2 * NUM)) {
@@ -72,6 +80,7 @@ class GXCorr {
         return false;
     }
 
+    /// \brief Multiplies the transformed signals, executes the inverse plan, and applies the result operation selected by OP.
     template <typename OP>
     void Execute() {
         const auto Re{0};
@@ -103,6 +112,7 @@ class GXCorr {
         }
     }
 
+    /// \brief Copies the cross-correlation result into the provided buffer and returns whether the length matches.
     template <typename T = double>
     bool GetResultX(T *result_buffer, size_t result_length) {
         if (result_length == 2 * X_NUM) {
@@ -120,6 +130,7 @@ class GXCorr {
         return false;
     }
 
+    /// \brief Returns the peak magnitude and its index in the cross-correlation result.
     void MaxPeak(double *value, size_t *index) {
         const auto Re{0};
         const auto Im{1};
@@ -136,12 +147,16 @@ class GXCorr {
         *value = std::sqrt(*value);
     }
 
+    /// \brief Returns a pointer to the signal A samples.
     auto signal_A() { return m_signal_A; }
 
+    /// \brief Returns a pointer to the signal B samples.
     auto signal_B() { return m_signal_B; }
 
+    /// \brief Returns a pointer to the cross-correlation result samples.
     auto result_X() { return m_result_X; }
 
+    /// \brief Returns the number of complex samples in the cross-correlation result.
     auto length() { return X_NUM; }
 
    private:

@@ -1,5 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      GConfig.cpp
+/// \brief     Loads and saves option files through the shared option storage.
 /// \version   0.2
 /// \date      November 2020
 /// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
@@ -12,6 +13,7 @@
 
 #include "GLogger.hpp" // LOG_WRITE, error, trace, warning
 
+/// \brief Reads an option file and returns whether it was loaded successfully.
 bool GConfig::ReadOptions(const std::string& filename) {
     if (m_options.Read(filename)) {
         LOG_WRITE(trace, fmt::format("The \"{}\" configuration file has been loaded", filename));
@@ -27,6 +29,7 @@ bool GConfig::ReadOptions(const std::string& filename) {
     return false;
 }
 
+/// \brief Writes the current options to the given file and returns whether it was written successfully.
 bool GConfig::WriteOptions(const std::string& filename) {
     return m_options.Write(filename);
 }

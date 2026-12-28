@@ -1,5 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      GFifo.cpp
+/// \brief     A fixed-capacity, thread-safe FIFO ring buffer with overflow and underflow metrics.
 /// \version   0.1
 /// \date      April 2021
 /// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
@@ -16,6 +17,7 @@ typedef union {
     char   *ptr;
 } size_ptr;
 
+/// \brief Constructs a FIFO with the given payload bytes per slot and depth, or leaves it empty when allocation fails.
 GFifo::GFifo(size_t bytes, size_t depth) : m_bytes(bytes + sizeof(size_t)), m_depth(depth) {
     m_data = static_cast<char *>(std::malloc(m_bytes * m_depth));
     if (m_data == nullptr) {
@@ -30,6 +32,7 @@ GFifo::GFifo(size_t bytes, size_t depth) : m_bytes(bytes + sizeof(size_t)), m_de
     zeros();
 }
 
+/// \brief Frees the ring buffer memory.
 GFifo::~GFifo() {
     std::free(m_data);
 }
@@ -52,21 +55,25 @@ void GFifo::zeros() {
     std::memset(m_data, 0, m_bytes * m_depth);
 }
 
+/// \brief Resets the overflow and underflow counters.
 void GFifo::ResetMetrics() {
     const std::lock_guard<std::mutex> lock(m_mutex);
     reset_metrics();
 }
 
+/// \brief Clears the ring buffer and resets the overflow and underflow counters.
 void GFifo::Clear() {
     const std::lock_guard<std::mutex> lock(m_mutex);
     clear();
 }
 
+/// \brief Clears the ring buffer and fills all memory with zero bytes.
 void GFifo::Zeros() {
     const std::lock_guard<std::mutex> lock(m_mutex);
     zeros();
 }
 
+/// \brief Copies the given bytes into the next free slot and returns whether the push succeeded.
 bool GFifo::Push(void *src_buffer, size_t src_bytes) {
     auto result{false};
     if (m_data == nullptr) {
@@ -96,6 +103,7 @@ bool GFifo::Push(void *src_buffer, size_t src_bytes) {
     return result;
 }
 
+/// \brief Copies the oldest slot into the destination and returns whether the pop succeeded.
 bool GFifo::Pop(void *dst_buffer, size_t *dst_bytes) {
     auto result{false};
     if (m_data == nullptr) {

@@ -1,5 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      GUdpServer.cpp
+/// \brief     Sends and receives UDP datagrams on a local address and port through a bound socket.
 /// \version   0.1
 /// \date      January 2021
 /// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
@@ -31,6 +32,7 @@ static void logError_gai_strerror(const char *file, size_t line, int error_code)
     GLogger::Write(GLogger::error, file, line, gai_strerror(error_code));
 }
 
+/// \brief Binds to the local address and port and allocates a maximum-size datagram buffer.
 GUdpServer::GUdpServer(const std::string& local_addr, uint16_t local_port) {
     struct addrinfo  hints{};
     struct addrinfo *res{nullptr};
@@ -75,6 +77,7 @@ free_and_exit:
     }
 }
 
+/// \brief Closes the socket and frees the datagram buffer.
 GUdpServer::~GUdpServer() {
     if (m_socket_fd != -1) {
         close(m_socket_fd);
@@ -85,6 +88,7 @@ GUdpServer::~GUdpServer() {
     }
 }
 
+/// \brief Receives one datagram into the internal buffer.
 bool GUdpServer::Receive() {
     if (!m_is_ready) {
         logError_not_ready(__FILE__, __LINE__);
@@ -101,6 +105,7 @@ bool GUdpServer::Receive() {
     return m_buffer->SetUsed(static_cast<size_t>(bytes));
 }
 
+/// \brief Receives one datagram into the given buffer.
 bool GUdpServer::Receive(GBuffer *dst_buffer) {
     if (!m_is_ready) {
         logError_not_ready(__FILE__, __LINE__);
@@ -120,6 +125,7 @@ bool GUdpServer::Receive(GBuffer *dst_buffer) {
     return dst_buffer->SetUsed(static_cast<size_t>(bytes));
 }
 
+/// \brief Receives one datagram into the given buffer and reports the number of bytes received.
 bool GUdpServer::Receive(void *dst_buffer, size_t *dst_bytes) {
     if (!m_is_ready) {
         logError_not_ready(__FILE__, __LINE__);
@@ -140,6 +146,7 @@ bool GUdpServer::Receive(void *dst_buffer, size_t *dst_bytes) {
     return true;
 }
 
+/// \brief Sends the contents of the internal buffer.
 bool GUdpServer::Send() {
     if (!m_is_ready) {
         logError_not_ready(__FILE__, __LINE__);
@@ -156,6 +163,7 @@ bool GUdpServer::Send() {
     return true;
 }
 
+/// \brief Sends the contents of the given buffer.
 bool GUdpServer::Send(GBuffer *src_buffer) {
     if (!m_is_ready) {
         logError_not_ready(__FILE__, __LINE__);
@@ -175,6 +183,7 @@ bool GUdpServer::Send(GBuffer *src_buffer) {
     return true;
 }
 
+/// \brief Sends the given number of bytes from the given buffer.
 bool GUdpServer::Send(void *src_buffer, size_t src_bytes) {
     if (!m_is_ready) {
         logError_not_ready(__FILE__, __LINE__);

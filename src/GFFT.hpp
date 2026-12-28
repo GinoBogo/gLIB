@@ -1,5 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      GFFT.hpp
+/// \brief     Computes one-dimensional FFTW plans and executes forward or inverse transforms.
 /// \version   0.1
 /// \date      May 2021
 /// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
@@ -16,19 +17,27 @@
 
 namespace G::FFT {
     // clang-format off
+    /// \brief Tag type selecting a forward transform.
     struct DIR_FORWARD           { bool _; };
+    /// \brief Tag type selecting a backward transform.
     struct DIR_BACKWARD          { bool _; };
+    /// \brief Tag type selecting an unscaled, unshifted result.
     struct OP_NORMAL             { bool _; };
+    /// \brief Tag type selecting a result scaled by the transform length.
     struct OP_SCALED             { bool _; };
+    /// \brief Tag type selecting a frequency-shifted result.
     struct OP_SHIFTED            { bool _; };
+    /// \brief Tag type selecting a scaled and frequency-shifted result.
     struct OP_SCALED_AND_SHIFTED { bool _; };
 
     // clang-format on
 } // namespace G::FFT
 
+/// \brief Computes one-dimensional FFTW plans and executes forward or inverse transforms.
 template <typename DIR, size_t NUM>
 class GFFT {
    public:
+    /// \brief Creates an FFTW plan of the requested direction for NUM complex samples.
     GFFT() {
         if constexpr (std::is_same_v<DIR, G::FFT::DIR_FORWARD>) {
             m_plan = fftw_plan_dft_1d(NUM, m_signal, m_middle, FFTW_FORWARD, FFTW_ESTIMATE);
@@ -38,12 +47,14 @@ class GFFT {
         }
     }
 
+    /// \brief Destroys the FFTW plan when it was created successfully.
     ~GFFT() {
         if (m_plan != nullptr) {
             fftw_destroy_plan(m_plan);
         }
     }
 
+    /// \brief Copies the signal buffer into the transform input and executes the plan.
     template <typename T = double>
     bool SetSignal(T *signal_buffer, size_t signal_length) {
         if (signal_length == 2 * NUM) {
@@ -56,6 +67,7 @@ class GFFT {
         return false;
     }
 
+    /// \brief Executes the plan and applies the result operation selected by OP.
     template <typename OP>
     void Execute() {
         if (m_plan == nullptr) {
@@ -124,6 +136,7 @@ class GFFT {
         }
     }
 
+    /// \brief Copies the transform result into the provided buffer and returns whether the length matches.
     template <typename T = double>
     bool GetResult(T *result_buffer, size_t result_length) {
         if (result_length == 2 * NUM) {
@@ -141,10 +154,13 @@ class GFFT {
         return false;
     }
 
+    /// \brief Returns a pointer to the transform input samples.
     auto signal() { return m_signal; }
 
+    /// \brief Returns a pointer to the transform output samples.
     auto result() { return m_result; }
 
+    /// \brief Returns the number of complex samples in the transform.
     auto length() { return NUM; }
 
    private:

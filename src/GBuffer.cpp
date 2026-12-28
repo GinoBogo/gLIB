@@ -1,5 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      GBuffer.cpp
+/// \brief     A fixed-size byte buffer with separate read and write positions.
 /// \version   0.2
 /// \date      October 2020
 /// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
@@ -15,6 +16,7 @@
 
 #include "GLogger.hpp" // LOG_WRITE, error
 
+/// \brief Constructs a buffer of the requested size and zero-initializes it.
 GBuffer::GBuffer(size_t bytes) {
     if (bytes == 0) {
         bytes = 1;
@@ -31,10 +33,12 @@ GBuffer::GBuffer(size_t bytes) {
     Zeros();
 }
 
+/// \brief Frees the allocated buffer memory.
 GBuffer::~GBuffer() {
     std::free(m_data);
 }
 
+/// \brief Resets the read and write positions without changing the buffer contents.
 void GBuffer::Clear() {
     if (m_data == nullptr) {
         return;
@@ -44,6 +48,7 @@ void GBuffer::Clear() {
     m_used = 0;
 }
 
+/// \brief Resets the positions and fills the buffer with zero bytes.
 void GBuffer::Zeros() {
     if (m_data == nullptr) {
         return;
@@ -54,6 +59,7 @@ void GBuffer::Zeros() {
     std::memset(m_data, 0, m_size);
 }
 
+/// \brief Copies the requested number of bytes from the start of the buffer and advances the read position.
 bool GBuffer::Read(void *dst_buffer, size_t dst_bytes) {
     if (m_data != nullptr && dst_bytes <= m_size && dst_buffer != nullptr) {
         std::memcpy(dst_buffer, m_data, dst_bytes);
@@ -66,6 +72,7 @@ bool GBuffer::Read(void *dst_buffer, size_t dst_bytes) {
     return false;
 }
 
+/// \brief Copies the requested number of bytes from the current read position and reports whether the buffer is empty.
 bool GBuffer::ReadNext(void *dst_buffer, size_t dst_bytes, bool *is_empty) {
     if (m_data != nullptr && dst_bytes <= m_rest && dst_buffer != nullptr && is_empty != nullptr) {
         std::memcpy(dst_buffer, m_next, dst_bytes);
@@ -80,6 +87,7 @@ bool GBuffer::ReadNext(void *dst_buffer, size_t dst_bytes, bool *is_empty) {
     return false;
 }
 
+/// \brief Copies the requested number of bytes from the source to the start of the buffer and advances the write position.
 bool GBuffer::Write(const void *src_buffer, size_t src_bytes) {
     if (m_data != nullptr && src_bytes <= m_size && src_buffer != nullptr) {
         std::memcpy(m_data, src_buffer, src_bytes);
@@ -92,6 +100,7 @@ bool GBuffer::Write(const void *src_buffer, size_t src_bytes) {
     return false;
 }
 
+/// \brief Copies the requested number of bytes to the current write position and reports whether the buffer is full.
 bool GBuffer::WriteNext(const void *src_buffer, size_t src_bytes, bool *is_full) {
     if (m_data != nullptr && src_bytes <= m_rest && src_buffer != nullptr && is_full != nullptr) {
         std::memcpy(m_next, src_buffer, src_bytes);
@@ -106,6 +115,7 @@ bool GBuffer::WriteNext(const void *src_buffer, size_t src_bytes, bool *is_full)
     return false;
 }
 
+/// \brief Sets the number of valid bytes and adjusts the read and write positions.
 bool GBuffer::SetUsed(size_t bytes) {
     if (m_data == nullptr || bytes > m_size) {
         LOG_WRITE(error, fmt::format("\"{}(...)\" has wrong arguments", __func__));
@@ -117,6 +127,7 @@ bool GBuffer::SetUsed(size_t bytes) {
     return true;
 }
 
+/// \brief Shifts the read position by a signed number of bytes, validating the resulting buffer usage.
 bool GBuffer::ShiftNext(long bytes) {
     if (m_data == nullptr) {
         LOG_WRITE(error, fmt::format("\"{}(...)\" has wrong arguments", __func__));

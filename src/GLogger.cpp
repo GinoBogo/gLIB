@@ -1,5 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      GLogger.cpp
+/// \brief     Logs timestamped messages to standard output and an optional file.
 /// \version   0.4
 /// \date      November 2020
 /// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
@@ -26,6 +27,7 @@ namespace GLogger {
 
     static const char *flags[6] = {"DEBUG", "ERROR", "FATAL", "INFO", "TRACE", "WARNING"};
 
+    /// \brief Returns the current local time with microsecond precision.
     std::string GetDateTime() {
         auto tp{std::chrono::system_clock::now()};
         auto us{std::chrono::duration_cast<std::chrono::microseconds>(tp.time_since_epoch()) % 1'000'000};
@@ -38,6 +40,7 @@ namespace GLogger {
         return fmt::format("{:%Y-%m-%d %H:%M:%S}.{:06d}", *tm, us.count());
     }
 
+    /// \brief Opens or replaces the log file and reports whether it is already open.
     void Initialize(const std::string& filename) {
         is_open = fout.is_open();
         if (is_open) {
@@ -48,6 +51,7 @@ namespace GLogger {
         }
     }
 
+    /// \brief Writes a timestamped log message to standard output and the log file.
     void Write(Type type, const char *file, const size_t line, const std::string& message) {
         auto time{GetDateTime()};
         auto flag{flags[type]};
@@ -67,6 +71,7 @@ namespace GLogger {
         fout.flush();
     }
 
+    /// \brief Aligns text within a fixed span and null-terminates the result.
     // WARNING: unsafe function (dst must have capacity >= span + 1)
     char *AlignText(Alignment mode, const char *src, char *dst, size_t span, char filler) {
         if (src == nullptr || dst == nullptr) {

@@ -1,5 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      GFifo.hpp
+/// \brief     A fixed-capacity, thread-safe FIFO ring buffer with overflow and underflow metrics.
 /// \version   0.1
 /// \date      April 2021
 /// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
@@ -12,30 +13,43 @@
 #include <condition_variable> // condition_variable
 #include <mutex>              // lock_guard, mutex, unique_lock
 
+/// \brief A fixed-capacity, thread-safe FIFO ring buffer with overflow and underflow metrics.
 class GFifo {
    public:
     // clang-format off
+    /// \brief Tag type used by Acquire to wait until the FIFO is not empty.
     struct WAIT_IF_EMPTY    { bool _; };
+    /// \brief Tag type used by Acquire to wait until the FIFO is not full.
     struct WAIT_IF_FULL     { bool _; };
+    /// \brief Tag type used by Release to signal a consumer when the FIFO is not empty.
     struct SIGNAL_NOT_EMPTY { bool _; };
+    /// \brief Tag type used by Release to signal a producer when the FIFO is not full.
     struct SIGNAL_NOT_FULL  { bool _; };
 
     // clang-format on
 
+    /// \brief Constructs a FIFO with the given payload bytes per slot and depth, or leaves it empty when allocation fails.
     GFifo(size_t bytes, size_t depth);
 
+    /// \brief Frees the ring buffer memory.
     ~GFifo();
 
+    /// \brief Resets the overflow and underflow counters.
     void ResetMetrics() __attribute__((cold));
 
+    /// \brief Clears the ring buffer and resets the overflow and underflow counters.
     void Clear() __attribute__((cold));
 
+    /// \brief Clears the ring buffer and fills all memory with zero bytes.
     void Zeros() __attribute__((cold));
 
+    /// \brief Copies the given bytes into the next free slot and returns whether the push succeeded.
     bool Push(void *src_buffer, size_t src_bytes) __attribute__((hot));
 
+    /// \brief Copies the oldest slot into the destination and returns whether the pop succeeded.
     bool Pop(void *dst_buffer, size_t *dst_bytes) __attribute__((hot));
 
+    /// \brief Waits until the FIFO satisfies the condition encoded by the tag type T.
     template <typename T>
     void Acquire() {
         if constexpr (std::is_same_v<T, WAIT_IF_EMPTY>) {
@@ -52,6 +66,7 @@ class GFifo {
         }
     }
 
+    /// \brief Notifies a waiter when the condition encoded by the tag type T is true.
     template <typename T>
     void Release() {
         if constexpr (std::is_same_v<T, SIGNAL_NOT_EMPTY>) {
@@ -68,12 +83,16 @@ class GFifo {
         }
     }
 
+    /// \brief Returns the usable payload bytes per slot.
     size_t bytes() { return m_bytes - sizeof(size_t); }
 
+    /// \brief Returns the number of slots in the ring buffer.
     size_t depth() { return m_depth; }
 
+    /// \brief Returns the number of rejected push attempts.
     size_t overflow() { return m_overflow; }
 
+    /// \brief Returns the number of empty pop attempts.
     size_t underflow() { return m_underflow; }
 
    private:

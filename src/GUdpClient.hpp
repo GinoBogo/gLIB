@@ -1,5 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      GUdpClient.hpp
+/// \brief     Sends and receives UDP datagrams to a remote address through a connected socket.
 /// \version   0.1
 /// \date      January 2021
 /// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
@@ -14,25 +15,36 @@
 
 #include "GBuffer.hpp"
 
+/// \brief Sends and receives UDP datagrams to a remote address through a connected socket.
 class GUdpClient {
    public:
+    /// \brief Connects to the remote address and port and allocates a maximum-size datagram buffer.
     GUdpClient(const std::string& remote_addr, uint16_t remote_port);
+    /// \brief Closes the socket and frees the datagram buffer.
     ~GUdpClient();
 
+    /// \brief Returns whether the socket is ready for sending and receiving.
     auto is_ready() { return m_is_ready; }
 
+    /// \brief Receives one datagram into the internal buffer.
     bool Receive();
 
+    /// \brief Receives one datagram into the given buffer.
     bool Receive(GBuffer *dst_buffer);
 
+    /// \brief Receives one datagram into the given buffer and reports the number of bytes received.
     bool Receive(void *dst_buffer, size_t *dst_bytes) __attribute__((hot));
 
+    /// \brief Sends the contents of the internal buffer.
     bool Send();
 
+    /// \brief Sends the contents of the given buffer.
     bool Send(GBuffer *src_buffer);
 
+    /// \brief Sends the given number of bytes from the given buffer.
     bool Send(void *src_buffer, size_t src_bytes) __attribute__((hot));
 
+    /// \brief Returns a pointer to the internal datagram buffer.
     auto buffer() { return m_buffer; }
 
    private:

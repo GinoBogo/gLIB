@@ -1,5 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      GFilePipe.cpp
+/// \brief     Streams fixed-size chunks between files through a ping-pong worker.
 /// \version   0.2
 /// \date      December 2020
 /// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
@@ -56,6 +57,7 @@ namespace g_file_pipe {
     }
 } // namespace g_file_pipe
 
+/// \brief Creates a reader or writer pipe from a filename format, chunk size, chunk count, and stream direction.
 GFilePipe::GFilePipe(const std::string& filename_fmt, size_t chunk_bytes, size_t chunks_number, GPingPong::StreamType stream_type) {
     m_user_data = filename_fmt;
 
@@ -73,6 +75,7 @@ GFilePipe::GFilePipe(const std::string& filename_fmt, size_t chunk_bytes, size_t
     }
 }
 
+/// \brief Frees the underlying ping-pong worker.
 GFilePipe::~GFilePipe() {
     delete m_ping_pong;
 }

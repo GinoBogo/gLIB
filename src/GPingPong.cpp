@@ -1,5 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      GPingPong.cpp
+/// \brief     Alternates between two buffers while running a worker on a dedicated thread.
 /// \version   0.1
 /// \date      October 2020
 /// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
@@ -16,6 +17,7 @@
 #define PING 0
 #define PONG 1
 
+/// \brief Creates two buffers and starts the worker thread.
 GPingPong::GPingPong(size_t chunk_bytes, size_t chunks_number, StreamType stream_type, WorkerFunc worker_func, std::any *user_data)
     : m_chunk_bytes{chunk_bytes}, m_chunks_number{chunks_number}, m_stream_type{stream_type} {
     m_buffer_pair[0].focus = new GBuffer(m_chunk_bytes * m_chunks_number);
@@ -53,6 +55,7 @@ GPingPong::GPingPong(size_t chunk_bytes, size_t chunks_number, StreamType stream
     m_thread_loop = std::thread(t_loop, &m_thread_args, &m_worker_args, m_worker_func);
 }
 
+/// \brief Stops and joins the worker thread, then frees both buffers.
 GPingPong::~GPingPong() {
     {
         std::lock_guard<std::mutex> lock(m_thread_mutex);
@@ -68,10 +71,12 @@ GPingPong::~GPingPong() {
     delete m_buffer_pair[0].after;
 }
 
+/// \brief Returns the current scheduling priority of the worker thread.
 int GPingPong::GetThreadPriority() {
     return GThreadPriority::get_priority(m_thread_loop);
 }
 
+/// \brief Changes the scheduling priority of the worker thread and returns whether it succeeded.
 bool GPingPong::SetThreadPriority(int priority) {
     int min_priority, max_priority;
     GThreadPriority::get_priority_range(m_thread_loop, &min_priority, &max_priority);
@@ -90,6 +95,7 @@ bool GPingPong::SetThreadPriority(int priority) {
     return false;
 }
 
+/// \brief Reads one chunk from the current buffer and returns whether the operation succeeded.
 bool GPingPong::Read(void *dst_buffer, size_t dst_bytes) {
     if (m_stream_type == READER && dst_buffer != nullptr && dst_bytes == m_chunk_bytes) {
         return UseNext<bool>(dst_buffer, dst_bytes);
@@ -98,6 +104,7 @@ bool GPingPong::Read(void *dst_buffer, size_t dst_bytes) {
     return false;
 }
 
+/// \brief Writes one chunk to the current buffer and returns whether the operation succeeded.
 bool GPingPong::Write(void *src_buffer, size_t src_bytes) {
     if (m_stream_type == WRITER && src_buffer != nullptr && src_bytes == m_chunk_bytes) {
         return UseNext<long>(src_buffer, src_bytes);

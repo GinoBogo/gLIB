@@ -1,8 +1,9 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      GUtils.hpp
+/// \brief     Provides macros and helpers for bit manipulation, byte access, and memory buffers.
 /// \version   0.2
 /// \date      October 2022
-/// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ) (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
+/// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
 /// \copyright This file is released under the MIT license
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -10,7 +11,6 @@
 #define GB_UTILS_H
 
 #include <cstddef> // size_t
-#include <cstdint> // uint8_t, uint16_t, uint32_t
 
 // *****************************************************************************
 // *****************************************************************************
@@ -417,10 +417,13 @@
 // *****************************************************************************
 // *****************************************************************************
 
+/// \brief Copies len bytes from src to dst and returns without doing anything when either pointer is null.
 void gb_memcpy(void *dst, void *src, size_t len);
 
+/// \brief Fills len bytes of dst with val and returns without doing anything when dst is null.
 void gb_memset(void *dst, char val, size_t len);
 
+/// \brief Fills len bytes of dst with zeros.
 void gb_zeros(void *dst, size_t len);
 
 #endif // GB_UTILS_H

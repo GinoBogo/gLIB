@@ -1,5 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// \file      Gmseq.hpp
+/// \brief     Implements maximum-length sequence generators with configurable tap polynomials.
 /// \version   0.1
 /// \date      May 2021
 /// \author    Gino Francesco Bogo (ᛊᛟᚱᚱᛖ ᛗᛖᚨ ᛁᛊᛏᚨᛗᛁ ᚨcᚢᚱᛉᚢ)
@@ -12,14 +13,17 @@
 #include <cstddef> // size_t
 #include <vector>  // vector
 
+/// \brief Implements a maximum-length sequence generator with configurable tap polynomials.
 template <typename T, size_t L>
 class Gmseq {
    public:
+    /// \brief Constructs the generator with degree L and initializes the register and tap tables.
     Gmseq() {
         m_degree = L;
         Reset();
     };
 
+    /// \brief Resets the registers, selects the tap polynomial for degree L, and initializes the taps.
     void Reset() {
         for (decltype(L) i = 0; i < m_degree; ++i) {
             m_regs[i] = 1;
@@ -125,6 +129,7 @@ class Gmseq {
         }
     }
 
+    /// \brief Computes and returns the next maximum-length sequence value.
     // INFO: MATLAB -> mseq(2, 8, 0)
     T Update() {
         T feed = 0;
