@@ -53,17 +53,19 @@ find_library(LIB_FMT fmt)
 
 add_library(gLIB
     src/GBuffer.cpp
+    src/GConfig.cpp
     src/GFifo.cpp
     src/GFilePipe.cpp
     src/GLogger.cpp
-    src/GPingPong.cpp
-    src/GThreadPriority.cpp
-    src/GUtils.cpp
     src/GOptions.cpp
-    src/GConfig.cpp
+    src/GPingPong.cpp
+    src/GTcpClient.cpp
+    src/GTcpServer.cpp
+    src/GThreadPriority.cpp
     src/GUdpClient.cpp
     src/GUdpLink.cpp
     src/GUdpServer.cpp
+    src/GUtils.cpp
 )
 
 target_include_directories(gLIB PUBLIC src /usr/local/include)

@@ -52,6 +52,14 @@ The `GPingPong` class is a multi-threaded data buffering utility that implements
 
 The `GPtr` class is a lightweight smart pointer utility designed to manage the lifetime of dynamically allocated objects or arrays. It uses template specialization to differentiate between single objects and arrays, ensuring proper deletion. The class provides overloaded operators for pointer-like behavior, such as dereferencing and member access, making it a simple and efficient tool for managing raw pointers safely.
 
+**GTcpClient**
+
+The `GTcpClient` class is a TCP client utility designed for sending and receiving stream data over a network. It connects to a remote address and port, applies a configurable receive timeout, and provides methods to send and receive data using raw buffers or a `GBuffer` object. The class handles socket initialization, connection setup, and error logging, making it suitable for reliable stream-based client applications.
+
+**GTcpServer**
+
+The `GTcpServer` class is a TCP server utility designed for accepting connections and exchanging stream data over a network. It binds to a specified local address and port, listens for incoming connections, and manages the accepted connection through explicit accept and disconnect operations. Data transfer is handled using raw buffers or a `GBuffer` object, with timeout management and error logging for robust server applications.
+
 **GThreadPriority**
 
 The `GThreadPriority` namespace provides utilities for managing thread priorities in a POSIX-compliant environment. It includes functions to get and set the priority of the current thread or a specific thread, as well as retrieve the priority range for a given scheduling policy. These tools are useful for fine-tuning thread execution order in multi-threaded applications.
