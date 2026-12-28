@@ -44,6 +44,11 @@ class GPingPong {
     /// \brief Stops and joins the worker thread, then frees both buffers.
     ~GPingPong();
 
+    GPingPong(const GPingPong&)            = delete;
+    GPingPong& operator=(const GPingPong&) = delete;
+    GPingPong(GPingPong&&)                 = delete;
+    GPingPong& operator=(GPingPong&&)      = delete;
+
     /// \brief Returns the current scheduling priority of the worker thread.
     int GetThreadPriority();
 

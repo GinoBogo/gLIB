@@ -14,9 +14,14 @@
 
 namespace G::Ptr {
     /// \brief Tag type selecting array deletion for GPtr.
-    struct K_ARRAY  { bool _; };
+    struct K_ARRAY {
+        bool _;
+    };
+
     /// \brief Tag type selecting object deletion for GPtr.
-    struct K_OBJECT { bool _; };
+    struct K_OBJECT {
+        bool _;
+    };
 
 } // namespace G::Ptr
 
@@ -25,7 +30,7 @@ template <typename T, typename K = G::Ptr::K_ARRAY>
 class GPtr {
    public:
     /// \brief Takes ownership of the given pointer.
-    GPtr(T *ptr) { m_ptr = ptr; }
+    explicit GPtr(T *ptr = nullptr) { m_ptr = ptr; }
 
     /// \brief Deletes the owned pointer, if any.
     ~GPtr() { reset(); }
@@ -46,7 +51,7 @@ class GPtr {
     }
 
     /// \brief Deleted copy constructor.
-    GPtr(const GPtr&)            = delete;
+    GPtr(const GPtr&) = delete;
     /// \brief Deleted copy assignment operator.
     GPtr& operator=(const GPtr&) = delete;
 

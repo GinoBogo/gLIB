@@ -12,7 +12,8 @@
 
 #include <fftw3.h> // FFTW_BACKWARD, FFTW_ESTIMATE, FFTW_FORWARD, ...
 
-#include <cmath>       // round
+#include <cmath> // round
+#include <mutex>
 #include <type_traits> // is_same_v, is_floating_point_v
 
 namespace G::FFT {
@@ -36,19 +37,28 @@ namespace G::FFT {
 /// \brief Computes one-dimensional FFTW plans and executes forward or inverse transforms.
 template <typename DIR, size_t NUM>
 class GFFT {
+    static_assert(std::is_same_v<DIR, G::FFT::DIR_FORWARD> || std::is_same_v<DIR, G::FFT::DIR_BACKWARD>,
+                  "GFFT DIR must be DIR_FORWARD or DIR_BACKWARD");
+
+    static std::mutex& plan_mutex() {
+        static std::mutex m;
+        return m;
+    }
+
    public:
     /// \brief Creates an FFTW plan of the requested direction for NUM complex samples.
     GFFT() {
+        const std::lock_guard<std::mutex> lock(plan_mutex());
         if constexpr (std::is_same_v<DIR, G::FFT::DIR_FORWARD>) {
             m_plan = fftw_plan_dft_1d(NUM, m_signal, m_middle, FFTW_FORWARD, FFTW_ESTIMATE);
-        }
-        if constexpr (std::is_same_v<DIR, G::FFT::DIR_BACKWARD>) {
+        } else {
             m_plan = fftw_plan_dft_1d(NUM, m_signal, m_middle, FFTW_BACKWARD, FFTW_ESTIMATE);
         }
     }
 
     /// \brief Destroys the FFTW plan when it was created successfully.
     ~GFFT() {
+        const std::lock_guard<std::mutex> lock(plan_mutex());
         if (m_plan != nullptr) {
             fftw_destroy_plan(m_plan);
         }
@@ -70,6 +80,9 @@ class GFFT {
     /// \brief Executes the plan and applies the result operation selected by OP.
     template <typename OP>
     void Execute() {
+        static_assert(std::is_same_v<OP, G::FFT::OP_NORMAL> || std::is_same_v<OP, G::FFT::OP_SCALED> ||
+                          std::is_same_v<OP, G::FFT::OP_SHIFTED> || std::is_same_v<OP, G::FFT::OP_SCALED_AND_SHIFTED>,
+                      "GFFT OP must be a supported operation type");
         if (m_plan == nullptr) {
             return;
         }

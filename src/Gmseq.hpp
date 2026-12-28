@@ -10,12 +10,16 @@
 #ifndef GMSEQ_HPP
 #define GMSEQ_HPP
 
-#include <cstddef> // size_t
-#include <vector>  // vector
+#include <cstddef>     // size_t
+#include <type_traits> // is_integral_v
+#include <vector>      // vector
 
 /// \brief Implements a maximum-length sequence generator with configurable tap polynomials.
 template <typename T, size_t L>
 class Gmseq {
+    static_assert(L >= 2 && L <= 30, "Gmseq degree must be between 2 and 30");
+    static_assert(std::is_integral_v<T>, "Gmseq requires an integral type");
+
    public:
     /// \brief Constructs the generator with degree L and initializes the register and tap tables.
     Gmseq() {

@@ -11,62 +11,65 @@
 
 #include <fmt/format.h> // format
 
-#include <filesystem> // exists, file_size, is_directory, is_regular_file, path
+#include <algorithm>  // find_if
+#include <cerrno>     // errno, ERANGE
+#include <cstdlib>    // strtoll, strtoull
+#include <filesystem> // file_size, is_directory, is_regular_file, path
 #include <fstream>    // ifstream, ofstream
-#include <regex>      // regex, regex_match, sregex_token_iterator
+#include <iostream>   // endl
+#include <iterator>   // next
+#include <limits>     // numeric_limits
+#include <regex>      // regex, sregex_token_iterator
+#include <sstream>    // ostringstream
+#include <string>     // string, to_string
+#include <type_traits>
+#include <utility> // pair
 
-/// \brief Splits a string using a regular expression and returns the non-empty tokens.
-auto split = [](const std::string& data, const std::string& regex) {
-    std::vector<std::string> tokens;
-
-    std::regex                 re{regex};
-    std::sregex_token_iterator next{data.begin(), data.end(), re, -1};
-    std::sregex_token_iterator last;
-
-    while (next != last) {
-        tokens.push_back(next->str());
-        ++next;
-    }
-
-    auto filter = [](const std::string s) { return (s.size() == 0); };
-    auto junks{std::remove_if(tokens.begin(), tokens.end(), filter)};
-    tokens.erase(junks, tokens.end());
+/// \brief Splits a string using a regular expression pattern.
+auto split(const std::string& s, const std::string& pattern) {
+    std::regex                 re(pattern);
+    std::sregex_token_iterator first{s.begin(), s.end(), re, -1}, last;
+    std::vector<std::string>   tokens{first, last};
     return tokens;
-};
+}
 
-/// \brief Joins a list of strings with a delimiter and returns the result.
-auto join = [](const std::vector<std::string>& data, const std::string& delimiter) {
-    if (data.empty()) {
-        return std::string{};
-    }
-    std::stringstream result;
-
-    auto size{data.size() - 1};
-    for (decltype(size) i{0}; i <= size; ++i) {
-        result << data[i];
-        if (i != size) {
-            result << delimiter;
+/// \brief Joins string tokens with a separator.
+std::string join(const std::vector<std::string>& tokens, const std::string& sep) {
+    std::ostringstream result;
+    for (auto it = tokens.begin(); it != tokens.end(); ++it) {
+        if (it != tokens.begin()) {
+            result << sep;
         }
+        result << *it;
     }
     return result.str();
-};
+}
 
-/// \brief Parses a numeric string into type T and returns whether the value is within range.
+static std::string trim(const std::string& s) {
+    auto begin = s.find_first_not_of(" \t\r\n");
+    if (begin == std::string::npos) {
+        return "";
+    }
+    auto end = s.find_last_not_of(" \t\r\n");
+    return s.substr(begin, end - begin + 1);
+}
+
 template <typename T>
-auto expand_and_check(const std::string& value, T& type) {
-    errno = 0;
-    if (std::is_signed_v<T>) {
-        auto n1{std::strtoll(value.c_str(), 0, 10)};
+static bool expand_and_check(const std::string& value, T& type) {
+    if constexpr (std::is_signed_v<T>) {
+        errno = 0;
+        auto n1{std::strtoll(value.c_str(), nullptr, 10)};
         auto n2{static_cast<T>(n1)};
-        auto n3{static_cast<long long>(n2)};
+        auto n3{static_cast<decltype(n1)>(n2)};
         if (n1 == n3 && errno != ERANGE) {
             type = n2;
             return true;
         }
     } else {
-        auto n1{std::strtoull(value.c_str(), 0, 10)};
+        errno = 0;
+        auto n1{std::strtoull(value.c_str(), nullptr, 10)};
         auto n2{static_cast<T>(n1)};
-        auto n3{static_cast<unsigned long long>(n2)};
+        auto n3{static_cast<decltype(n1)>(n2)};
         if (n1 == n3 && errno != ERANGE) {
             type = n2;
             return true;
@@ -82,92 +85,71 @@ auto string_to_type(const std::string& value, bool& is_valid) {
     is_valid = false;
 
     if constexpr (std::is_same_v<T, bool>) {
-        if (value == "0" || value == "false" || value == "FALSE") {
+        if (value == "false" || value == "FALSE") {
             type     = false;
             is_valid = true;
-        } else if (value == "1" || value == "true" || value == "TRUE") {
+        } else if (value == "true" || value == "TRUE") {
             type     = true;
             is_valid = true;
         }
         return type;
     }
 
-    static auto integers{std::regex("^((-?)|(\\+?))\\d+(u?l?l?)$")};
+    static auto integers{std::regex("^([-+]?)(\\d+)(u?l?l?)$")};
 
     if (std::regex_match(value, integers)) {
         if constexpr (std::is_same_v<T, char>) {
             is_valid = expand_and_check<T>(value, type);
             return type;
         }
-
         if constexpr (std::is_same_v<T, unsigned char>) {
             is_valid = expand_and_check<T>(value, type);
             return type;
         }
-
         if constexpr (std::is_same_v<T, short>) {
             is_valid = expand_and_check<T>(value, type);
             return type;
         }
-
         if constexpr (std::is_same_v<T, unsigned short>) {
             is_valid = expand_and_check<T>(value, type);
             return type;
         }
-
         if constexpr (std::is_same_v<T, int>) {
             is_valid = expand_and_check<T>(value, type);
             return type;
         }
-
         if constexpr (std::is_same_v<T, unsigned int>) {
             is_valid = expand_and_check<T>(value, type);
             return type;
         }
-
         if constexpr (std::is_same_v<T, long>) {
             is_valid = expand_and_check<T>(value, type);
             return type;
         }
-
         if constexpr (std::is_same_v<T, unsigned long>) {
             is_valid = expand_and_check<T>(value, type);
             return type;
         }
-
         if constexpr (std::is_same_v<T, long long>) {
-            type     = std::stoll(value);
-            is_valid = true;
+            is_valid = expand_and_check<T>(value, type);
             return type;
         }
-
         if constexpr (std::is_same_v<T, unsigned long long>) {
-            type     = std::strtoull(value.c_str(), 0, 10);
-            is_valid = true;
+            is_valid = expand_and_check<T>(value, type);
             return type;
         }
     }
 
-    static auto decimals{std::regex("^((-?)|(\\+?))((\\d+\\.\\d*)|(\\d*\\.\\d+))(((e)|(E))((-?)|(\\+?))0?\\d+|)$")};
+    static auto decimals{std::regex(R"(^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$)")};
 
     if (std::regex_match(value, decimals)) {
-        if constexpr (std::is_same_v<T, float>) {
-            try {
-                type     = std::stof(value);
-                is_valid = true;
-            } catch (const std::invalid_argument&) {
-            } catch (const std::out_of_range&) {
-            };
-            return type;
-        }
-
         if constexpr (std::is_same_v<T, double>) {
             try {
                 type     = std::stod(value);
                 is_valid = true;
             } catch (const std::invalid_argument&) {
             } catch (const std::out_of_range&) {
-            };
+            }
             return type;
         }
 
@@ -177,19 +159,24 @@ auto string_to_type(const std::string& value, bool& is_valid) {
                 is_valid = true;
             } catch (const std::invalid_argument&) {
             } catch (const std::out_of_range&) {
-            };
+            }
+            return type;
+        }
+
+        if constexpr (std::is_same_v<T, float>) {
+            try {
+                type     = std::stof(value);
+                is_valid = true;
+            } catch (const std::invalid_argument&) {
+            } catch (const std::out_of_range&) {
+            }
             return type;
         }
     }
 
     if constexpr (std::is_same_v<T, std::string>) {
-        try {
-            if constexpr (!std::is_arithmetic_v<T>) {
-                type     = value;
-                is_valid = true;
-            }
-        } catch (const std::invalid_argument&) {
-        };
+        type     = value;
+        is_valid = true;
         return type;
     }
 
@@ -260,17 +247,17 @@ GOptions::Pairs GOptions::ToPairs() {
             continue;
         }
         if (value.type() == typeid(float)) {
-            Pair pair{label, std::to_string(std::any_cast<float>(value))};
+            Pair pair{label, fmt::format("{}", std::any_cast<float>(value))};
             pairs.push_back(pair);
             continue;
         }
         if (value.type() == typeid(double)) {
-            Pair pair{label, std::to_string(std::any_cast<double>(value))};
+            Pair pair{label, fmt::format("{}", std::any_cast<double>(value))};
             pairs.push_back(pair);
             continue;
         }
         if (value.type() == typeid(long double)) {
-            Pair pair{label, std::to_string(std::any_cast<long double>(value))};
+            Pair pair{label, fmt::format("{}", std::any_cast<long double>(value))};
             pairs.push_back(pair);
             continue;
         }
@@ -306,7 +293,7 @@ GOptions::Sections GOptions::ToSections() {
             const auto label{join(lower, ".")};
             const auto _pair{Pair(label, it->value)};
 
-            auto found{std::find_if(sections.begin(), sections.end(), [title](const Section& s) { return (s.title == title); })};
+            auto found{std::find_if(sections.begin(), sections.end(), [&title](const Section& s) { return (s.title == title); })};
             if (found == sections.end()) {
                 auto _section{Section(title)};
                 _section.pairs.push_back(_pair);
@@ -332,26 +319,28 @@ bool GOptions::Read(const std::string& filename) {
             std::ifstream stream(filename);
             std::string   line;
             while (std::getline(stream, line)) {
-                auto check_1{line.find("[")};
-                auto check_2{line.rfind("]")};
-                if (check_1 != std::string::npos && check_2 != std::string::npos && check_1 < check_2) {
-                    auto tokens{split(line, "[\\[\\] \\t]")};
-                    if (!tokens.empty()) {
-                        auto title{tokens[0]};
-
-                        auto filter = [title](const Section& s) { return (s.title == title); };
-                        auto found{std::find_if(sections.begin(), sections.end(), filter)};
-                        if (found == sections.end()) {
-                            auto section{Section(title)};
-                            sections.push_back(section);
-                        }
+                auto t = trim(line);
+                if (t.empty() || t[0] == '#' || t[0] == ';') {
+                    continue;
+                }
+                if (t.front() == '[' && t.back() == ']') {
+                    auto title{trim(t.substr(1, t.size() - 2))};
+                    auto found{std::find_if(sections.begin(), sections.end(), [&title](const Section& s) { return (s.title == title); })};
+                    if (found == sections.end()) {
+                        sections.push_back(Section(title));
                     }
                 } else {
-                    auto tokens{split(line, "[= \\t]")};
-                    if (tokens.size() == 2 && !sections.empty()) {
-                        auto pair{Pair(tokens[0], tokens[1])};
-                        auto last{--sections.end()};
-                        last->pairs.push_back(pair);
+                    auto eq = t.find('=');
+                    if (eq != std::string::npos) {
+                        auto key = trim(t.substr(0, eq));
+                        auto val = trim(t.substr(eq + 1));
+                        if (key.empty()) {
+                            continue;
+                        }
+                        if (sections.empty()) {
+                            sections.push_back(Section(""));
+                        }
+                        sections.back().pairs.push_back(Pair(key, val));
                     }
                 }
             }
@@ -359,73 +348,52 @@ bool GOptions::Read(const std::string& filename) {
 
             for (const auto& item : sections) {
                 for (const auto& pair : item.pairs) {
-                    bool     is_valid;
+                    bool     is_valid = false;
                     std::any value;
 
                     value = string_to_type<bool>(pair.value, is_valid);
-                    if (is_valid) {
-                        goto jmp_insert_or_assign;
+                    if (!is_valid) {
+                        value = string_to_type<char>(pair.value, is_valid);
                     }
-                    value = string_to_type<char>(pair.value, is_valid);
-                    if (is_valid) {
-                        goto jmp_insert_or_assign;
+                    if (!is_valid) {
+                        value = string_to_type<unsigned char>(pair.value, is_valid);
                     }
-                    value = string_to_type<unsigned char>(pair.value, is_valid);
-                    if (is_valid) {
-                        goto jmp_insert_or_assign;
+                    if (!is_valid) {
+                        value = string_to_type<short>(pair.value, is_valid);
                     }
-                    value = string_to_type<short>(pair.value, is_valid);
-                    if (is_valid) {
-                        goto jmp_insert_or_assign;
+                    if (!is_valid) {
+                        value = string_to_type<unsigned short>(pair.value, is_valid);
                     }
-                    value = string_to_type<unsigned short>(pair.value, is_valid);
-                    if (is_valid) {
-                        goto jmp_insert_or_assign;
+                    if (!is_valid) {
+                        value = string_to_type<int>(pair.value, is_valid);
                     }
-                    value = string_to_type<int>(pair.value, is_valid);
-                    if (is_valid) {
-                        goto jmp_insert_or_assign;
+                    if (!is_valid) {
+                        value = string_to_type<unsigned int>(pair.value, is_valid);
                     }
-                    value = string_to_type<unsigned int>(pair.value, is_valid);
-                    if (is_valid) {
-                        goto jmp_insert_or_assign;
+                    if (!is_valid) {
+                        value = string_to_type<long>(pair.value, is_valid);
                     }
-                    value = string_to_type<long>(pair.value, is_valid);
-                    if (is_valid) {
-                        goto jmp_insert_or_assign;
+                    if (!is_valid) {
+                        value = string_to_type<unsigned long>(pair.value, is_valid);
                     }
-                    value = string_to_type<unsigned long>(pair.value, is_valid);
-                    if (is_valid) {
-                        goto jmp_insert_or_assign;
+                    if (!is_valid) {
+                        value = string_to_type<long long>(pair.value, is_valid);
                     }
-                    value = string_to_type<long long>(pair.value, is_valid);
-                    if (is_valid) {
-                        goto jmp_insert_or_assign;
+                    if (!is_valid) {
+                        value = string_to_type<unsigned long long>(pair.value, is_valid);
                     }
-                    value = string_to_type<unsigned long long>(pair.value, is_valid);
-                    if (is_valid) {
-                        goto jmp_insert_or_assign;
+                    if (!is_valid) {
+                        value = string_to_type<double>(pair.value, is_valid);
                     }
-                    value = string_to_type<float>(pair.value, is_valid);
-                    if (is_valid) {
-                        goto jmp_insert_or_assign;
+                    if (!is_valid) {
+                        value = string_to_type<long double>(pair.value, is_valid);
                     }
-                    value = string_to_type<double>(pair.value, is_valid);
-                    if (is_valid) {
-                        goto jmp_insert_or_assign;
-                    }
-                    value = string_to_type<long double>(pair.value, is_valid);
-                    if (is_valid) {
-                        goto jmp_insert_or_assign;
-                    }
-                    value = string_to_type<std::string>(pair.value, is_valid);
-                    if (is_valid) {
-                        goto jmp_insert_or_assign;
+                    if (!is_valid) {
+                        value = string_to_type<std::string>(pair.value, is_valid);
                     }
 
-jmp_insert_or_assign:
                     if (is_valid) {
-                        auto label{fmt::format("{}.{}", item.title, pair.label)};
+                        auto label = item.title.empty() ? pair.label : fmt::format("{}.{}", item.title, pair.label);
                         this->insert_or_assign(label, value);
                     }
                 }
@@ -448,14 +416,16 @@ bool GOptions::Write(const std::string& filename) {
         auto sections{ToSections()};
 
         for (const auto& section : sections) {
-            stream << fmt::format("[{}]", section.title) << std::endl;
+            if (!section.title.empty()) {
+                stream << fmt::format("[{}]", section.title) << std::endl;
+            }
             for (const auto& pair : section.pairs) {
                 stream << fmt::format("{} = {}", pair.label, pair.value) << std::endl;
             }
             stream << std::endl;
         }
         stream.close();
-        return true;
+        return !stream.fail();
     }
 
     return false;

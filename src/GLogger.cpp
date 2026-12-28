@@ -14,16 +14,19 @@
 
 #include <algorithm>  // min
 #include <cstring>    // memcpy, memset, strnlen
-#include <ctime>      // localtime
+#include <ctime>      // localtime_r
 #include <filesystem> // path
 #include <fstream>    // ofstream
 #include <iostream>   // cout, endl
+#include <mutex>
 
 namespace GLogger {
 
     static bool is_open{false};
 
     static std::ofstream fout{};
+
+    static std::mutex log_mutex;
 
     static const char *flags[6] = {"DEBUG", "ERROR", "FATAL", "INFO", "TRACE", "WARNING"};
 
@@ -33,18 +36,25 @@ namespace GLogger {
         auto us{std::chrono::duration_cast<std::chrono::microseconds>(tp.time_since_epoch()) % 1'000'000};
         auto tt{std::chrono::system_clock::to_time_t(tp)};
 
-        auto tm{std::localtime(&tt)};
-        if (tm == nullptr) {
+        std::tm tm{};
+        if (localtime_r(&tt, &tm) == nullptr) {
             return fmt::format("{}.{}", tp.time_since_epoch().count(), us.count());
         }
-        return fmt::format("{:%Y-%m-%d %H:%M:%S}.{:06d}", *tm, us.count());
+        return fmt::format("{:%Y-%m-%d %H:%M:%S}.{:06d}", tm, us.count());
     }
 
     /// \brief Opens or replaces the log file and reports whether it is already open.
     void Initialize(const std::string& filename) {
+        const std::lock_guard<std::mutex> lock(log_mutex);
         is_open = fout.is_open();
         if (is_open) {
-            LOG_WRITE(warning, "File stream already opened");
+            // Avoid recursive lock; write directly.
+            auto text{fmt::format(
+                "{} | {:<8} | {:>30} ({:04}) | {}", GetDateTime(), flags[warning], "GLogger.cpp", __LINE__, "File stream already opened")};
+            std::cout << text << std::endl;
+            fout << text << std::endl;
+            std::cout.flush();
+            fout.flush();
         } else {
             fout    = std::ofstream(filename);
             is_open = fout.is_open();
@@ -53,10 +63,11 @@ namespace GLogger {
 
     /// \brief Writes a timestamped log message to standard output and the log file.
     void Write(Type type, const char *file, const size_t line, const std::string& message) {
-        auto time{GetDateTime()};
-        auto flag{flags[type]};
-        auto name{std::filesystem::path(file).filename()};
-        auto text{fmt::format("{} | {:<8} | {:>30} ({:04}) | {}", time, flag, name.string(), line, message)};
+        const std::lock_guard<std::mutex> lock(log_mutex);
+        auto                              time{GetDateTime()};
+        auto                              flag{flags[type]};
+        auto                              name{std::filesystem::path(file).filename()};
+        auto                              text{fmt::format("{} | {:<8} | {:>30} ({:04}) | {}", time, flag, name.string(), line, message)};
 
         if (!is_open) {
             fout    = std::ofstream(name.replace_extension(".log").string());
@@ -65,10 +76,12 @@ namespace GLogger {
 
         using namespace std;
         cout << text << endl;
-        fout << text << endl;
+        if (is_open) {
+            fout << text << endl;
+            fout.flush();
+        }
 
         cout.flush();
-        fout.flush();
     }
 
     /// \brief Aligns text within a fixed span and null-terminates the result.

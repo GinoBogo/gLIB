@@ -10,17 +10,17 @@
 #ifndef GLOGGER_HPP
 #define GLOGGER_HPP
 
-#include <cstdio> // snprintf
-#include <string> // string
+#include <fmt/format.h>
 
-/// \brief Maximum length of a formatted log message.
-#define LOG_MSG_MAXLEN                512
+#include <string>  // string
+#include <utility> // forward
+
 /// \brief Expands a log level, source file, and source line into logger arguments.
-#define LOG_TYPE(type)                GLogger::type, __FILE__, __LINE__
+#define LOG_TYPE(type) GLogger::type, __FILE__, __LINE__
 /// \brief Writes a preformatted message at the given log level.
-#define LOG_WRITE(type, message)      GLogger::Write(LOG_TYPE(type), message)
+#define LOG_WRITE(type, message) GLogger::Write(LOG_TYPE(type), message)
 /// \brief Formats a message and writes it at the given log level.
-#define LOG_FORMAT(type, format, ...) GLogger::Format(LOG_TYPE(type), format, __VA_ARGS__)
+#define LOG_FORMAT(type, format, ...) GLogger::Write(LOG_TYPE(type), fmt::format(fmt::runtime(format) __VA_OPT__(, ) __VA_ARGS__))
 
 namespace GLogger {
 
@@ -58,13 +58,12 @@ namespace GLogger {
 
     /// \brief Formats a message with the supplied arguments and writes it at the given log level.
     template <class... Args>
-    void Format(Type type, const char *file, size_t line, const char *format, Args... args) {
-        char msg[LOG_MSG_MAXLEN];
-        snprintf(msg, sizeof msg, format, args...);
-        Write(type, file, line, msg);
+    void Format(Type type, const char *file, size_t line, fmt::format_string<Args...> format, Args&&...args) {
+        Write(type, file, line, fmt::format(format, std::forward<Args>(args)...));
     }
 
     /// \brief Aligns text within a fixed span and null-terminates the result.
+    /// dst must have capacity >= span + 1.
     char *AlignText(Alignment mode, const char *src, char *dst, size_t span, char filler = ' ');
 
 } // namespace GLogger

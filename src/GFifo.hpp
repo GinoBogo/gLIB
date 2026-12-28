@@ -28,11 +28,16 @@ class GFifo {
 
     // clang-format on
 
-    /// \brief Constructs a FIFO with the given payload bytes per slot and depth, or leaves it empty when allocation fails.
+    /// \brief Constructs a FIFO with the given payload bytes per slot and depth.
     GFifo(size_t bytes, size_t depth);
 
     /// \brief Frees the ring buffer memory.
     ~GFifo();
+
+    GFifo(const GFifo&)            = delete;
+    GFifo& operator=(const GFifo&) = delete;
+    GFifo(GFifo&&)                 = delete;
+    GFifo& operator=(GFifo&&)      = delete;
 
     /// \brief Resets the overflow and underflow counters.
     void ResetMetrics() __attribute__((cold));
@@ -54,15 +59,11 @@ class GFifo {
     void Acquire() {
         if constexpr (std::is_same_v<T, WAIT_IF_EMPTY>) {
             std::unique_lock<std::mutex> lock{m_mutex};
-            while (!m_used) {
-                m_event.wait(lock);
-            }
+            m_event.wait(lock, [this] { return m_data == nullptr || m_used > 0; });
         }
         if constexpr (std::is_same_v<T, WAIT_IF_FULL>) {
             std::unique_lock<std::mutex> lock{m_mutex};
-            while (!m_free) {
-                m_event.wait(lock);
-            }
+            m_event.wait(lock, [this] { return m_data == nullptr || m_free > 0; });
         }
     }
 
@@ -90,10 +91,16 @@ class GFifo {
     size_t depth() { return m_depth; }
 
     /// \brief Returns the number of rejected push attempts.
-    size_t overflow() { return m_overflow; }
+    size_t overflow() {
+        const std::lock_guard<std::mutex> lock(m_mutex);
+        return m_overflow;
+    }
 
     /// \brief Returns the number of empty pop attempts.
-    size_t underflow() { return m_underflow; }
+    size_t underflow() {
+        const std::lock_guard<std::mutex> lock(m_mutex);
+        return m_underflow;
+    }
 
    private:
     const size_t m_bytes;

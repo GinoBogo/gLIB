@@ -11,7 +11,8 @@
 #define GB_UTILS_H
 
 #include <cstddef> // size_t
-#include <cstdint> // uint16_t, uint32_t, uint64_t
+#include <cstdint>
+#include <type_traits> // uint16_t, uint32_t, uint64_t
 
 // *****************************************************************************
 // *****************************************************************************
@@ -340,6 +341,34 @@
 )
 // clang-format on
 
+template <typename T>
+inline T set_bits(T& dst, T mask_bit, unsigned mask_pos) {
+    static_assert(std::is_unsigned_v<T>, "set_bits requires unsigned type");
+    dst = static_cast<T>(dst | static_cast<T>(mask_bit << mask_pos));
+    return dst;
+}
+
+template <typename T>
+inline T clear_bits(T& dst, T mask_bit, unsigned mask_pos) {
+    static_assert(std::is_unsigned_v<T>, "clear_bits requires unsigned type");
+    dst = static_cast<T>(dst & static_cast<T>(~static_cast<T>(mask_bit << mask_pos)));
+    return dst;
+}
+
+template <typename T>
+inline T read_bits(T src, T mask_bit, unsigned mask_pos) {
+    static_assert(std::is_unsigned_v<T>, "read_bits requires unsigned type");
+    return static_cast<T>((src >> mask_pos) & mask_bit);
+}
+
+template <typename T>
+inline T write_bits(T& dst, T mask_bit, unsigned mask_pos, T val) {
+    static_assert(std::is_unsigned_v<T>, "write_bits requires unsigned type");
+    clear_bits(dst, mask_bit, mask_pos);
+    dst = static_cast<T>(dst | static_cast<T>((val & mask_bit) << mask_pos));
+    return dst;
+}
+
 #define BY_VAL(x) (uint32_t)(x)
 #define BY_REF(x) *((uint32_t *)&(x))
 
@@ -349,46 +378,46 @@
 #define SHL_BITS(val, mask_bit, mask_pos) ((BY_VAL(val) & BY_VAL(mask_bit)) << BY_VAL(mask_pos))
 #define SHR_BITS(val, mask_bit, mask_pos) ((BY_VAL(val) >> BY_VAL(mask_pos)) & BY_VAL(mask_bit))
 
-#define SET_BITS(dst, mask_bit, mask_pos) BY_REF(dst) = (BY_REF(dst) | SET_MASK(mask_bit, mask_pos))
-#define CLS_BITS(dst, mask_bit, mask_pos) BY_REF(dst) = (BY_REF(dst) & NOT_MASK(mask_bit, mask_pos))
-
-#define READ_BITS(src, mask_bit, mask_pos)       SHR_BITS(src, mask_bit, mask_pos)
-#define WRITE_BITS(dst, mask_bit, mask_pos, val) CLS_BITS(dst, mask_bit, mask_pos) | SHL_BITS(val, mask_bit, mask_pos)
+#define SET_BITS(dst, mask_bit, mask_pos) ((dst) = static_cast<decltype(dst)>((dst) | (static_cast<decltype(dst)>(mask_bit) << (mask_pos))))
+#define CLS_BITS(dst, mask_bit, mask_pos) \
+    ((dst) = static_cast<decltype(dst)>((dst) & (~(static_cast<decltype(dst)>(mask_bit) << (mask_pos)))))
+#define READ_BITS(src, mask_bit, mask_pos) (static_cast<decltype(src)>(((src) >> (mask_pos)) & (mask_bit)))
+#define WRITE_BITS(dst, mask_bit, mask_pos, val) ((dst) = static_cast<decltype(dst)>((static_cast<decltype(dst)>((dst) & (~(static_cast<decltype(dst)>(mask_bit) << (mask_pos))))) | (static_cast<decltype(dst)>(((val) & (mask_bit)) << (mask_pos))))))
 
 // MEMORY/BUFFER macros
 #define GB_ARRAY_32(x) ((uint32_t *)&(x))
 
-#define GB_COPY_08(d, s, n)                                                       \
-    {                                                                             \
-        for (size_t i = 0; i < n; ++i) ((uint8_t *)(d))[i] = ((uint8_t *)(s))[i]; \
-    }
-
-#define GB_COPY_16(d, s, n)                                                         \
+#define GB_COPY_08(d, s, n)                                                         \
     {                                                                               \
-        for (size_t i = 0; i < n; ++i) ((uint16_t *)(d))[i] = ((uint16_t *)(s))[i]; \
+        for (size_t i = 0; i < (n); ++i) ((uint8_t *)(d))[i] = ((uint8_t *)(s))[i]; \
     }
 
-#define GB_COPY_32(d, s, n)                                                         \
-    {                                                                               \
-        for (size_t i = 0; i < n; ++i) ((uint32_t *)(d))[i] = ((uint32_t *)(s))[i]; \
+#define GB_COPY_16(d, s, n)                                                           \
+    {                                                                                 \
+        for (size_t i = 0; i < (n); ++i) ((uint16_t *)(d))[i] = ((uint16_t *)(s))[i]; \
     }
 
-#define GB_SET_08(x, s)                                                   \
-    {                                                                     \
-        const size_t N = sizeof(x);                                       \
-        for (size_t i = 0; i < N; ++i) ((uint8_t *)&(x))[i] = (uint8_t)s; \
+#define GB_COPY_32(d, s, n)                                                           \
+    {                                                                                 \
+        for (size_t i = 0; i < (n); ++i) ((uint32_t *)(d))[i] = ((uint32_t *)(s))[i]; \
     }
 
-#define GB_SET_16(x, s)                                                     \
+#define GB_SET_08(x, s)                                                     \
     {                                                                       \
-        const size_t N = sizeof(x) / 2;                                     \
-        for (size_t i = 0; i < N; ++i) ((uint16_t *)&(x))[i] = (uint16_t)s; \
+        const size_t N = sizeof(x);                                         \
+        for (size_t i = 0; i < N; ++i) ((uint8_t *)&(x))[i] = (uint8_t)(s); \
     }
 
-#define GB_SET_32(x, s)                                                     \
-    {                                                                       \
-        const size_t N = sizeof(x) / 4;                                     \
-        for (size_t i = 0; i < N; ++i) ((uint32_t *)&(x))[i] = (uint32_t)s; \
+#define GB_SET_16(x, s)                                                       \
+    {                                                                         \
+        const size_t N = sizeof(x) / 2;                                       \
+        for (size_t i = 0; i < N; ++i) ((uint16_t *)&(x))[i] = (uint16_t)(s); \
+    }
+
+#define GB_SET_32(x, s)                                                       \
+    {                                                                         \
+        const size_t N = sizeof(x) / 4;                                       \
+        for (size_t i = 0; i < N; ++i) ((uint32_t *)&(x))[i] = (uint32_t)(s); \
     }
 
 #define GB_ZEROS_08(x)                                           \

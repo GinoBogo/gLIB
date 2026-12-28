@@ -21,9 +21,14 @@
 class GUdpServer {
    public:
     /// \brief Binds to the local address and port and allocates a maximum-size datagram buffer.
-    GUdpServer(const std::string& local_addr, uint16_t local_port);
+    GUdpServer(const std::string& local_addr, uint16_t local_port, uint32_t recv_timeout_ms = 1000);
     /// \brief Closes the socket and frees the datagram buffer.
     ~GUdpServer();
+
+    GUdpServer(const GUdpServer&)            = delete;
+    GUdpServer& operator=(const GUdpServer&) = delete;
+    GUdpServer(GUdpServer&&)                 = delete;
+    GUdpServer& operator=(GUdpServer&&)      = delete;
 
     /// \brief Returns whether the socket is ready for sending and receiving.
     auto is_ready() { return m_is_ready; }
@@ -57,6 +62,7 @@ class GUdpServer {
     struct sockaddr_storage m_peer_addr{};
 
     socklen_t m_peer_addr_len{sizeof(struct sockaddr_storage)};
+    bool      m_has_peer{false};
 };
 
 #endif // GUDPSERVER_HPP

@@ -19,9 +19,14 @@
 class GUdpClient {
    public:
     /// \brief Connects to the remote address and port and allocates a maximum-size datagram buffer.
-    GUdpClient(const std::string& remote_addr, uint16_t remote_port);
+    GUdpClient(const std::string& remote_addr, uint16_t remote_port, uint32_t recv_timeout_ms = 1000);
     /// \brief Closes the socket and frees the datagram buffer.
     ~GUdpClient();
+
+    GUdpClient(const GUdpClient&)            = delete;
+    GUdpClient& operator=(const GUdpClient&) = delete;
+    GUdpClient(GUdpClient&&)                 = delete;
+    GUdpClient& operator=(GUdpClient&&)      = delete;
 
     /// \brief Returns whether the socket is ready for sending and receiving.
     auto is_ready() { return m_is_ready; }

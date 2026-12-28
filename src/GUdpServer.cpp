@@ -9,9 +9,11 @@
 
 #include "GUdpServer.hpp"
 
-#include <netdb.h>   // addrinfo, freeaddrinfo, gai_strerror, getaddrinfo
-#include <strings.h> // bzero
-#include <unistd.h>  // close
+#include <netdb.h>      // addrinfo, freeaddrinfo, gai_strerror, getaddrinfo
+#include <strings.h>    // bzero
+#include <sys/socket.h> // MSG_TRUNC, setsockopt, SOL_SOCKET, SO_RCVTIMEO
+#include <sys/time.h>   // timeval
+#include <unistd.h>     // close
 
 #include <cstring> //size_t, strerror, strlen
 
@@ -33,7 +35,7 @@ static void logError_gai_strerror(const char *file, size_t line, int error_code)
 }
 
 /// \brief Binds to the local address and port and allocates a maximum-size datagram buffer.
-GUdpServer::GUdpServer(const std::string& local_addr, uint16_t local_port) {
+GUdpServer::GUdpServer(const std::string& local_addr, uint16_t local_port, uint32_t recv_timeout_ms) {
     struct addrinfo  hints{};
     struct addrinfo *res{nullptr};
 
@@ -59,6 +61,15 @@ GUdpServer::GUdpServer(const std::string& local_addr, uint16_t local_port) {
     if (m_socket_fd == -1) {
         logError_strerror(__FILE__, __LINE__, errno);
         goto free_and_exit;
+    }
+
+    if (recv_timeout_ms > 0) {
+        timeval tv{};
+        tv.tv_sec  = static_cast<time_t>(recv_timeout_ms / 1000);
+        tv.tv_usec = static_cast<suseconds_t>((recv_timeout_ms % 1000) * 1000);
+        if (setsockopt(m_socket_fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) == -1) {
+            logError_strerror(__FILE__, __LINE__, errno);
+        }
     }
 
     if (bind(m_socket_fd, res->ai_addr, res->ai_addrlen) == -1) {
@@ -95,13 +106,19 @@ bool GUdpServer::Receive() {
         return false;
     }
 
-    auto _addr = (struct sockaddr *)&m_peer_addr;
-    auto bytes{recvfrom(m_socket_fd, m_buffer->data(), m_buffer->size(), 0, _addr, &m_peer_addr_len)};
+    auto _addr      = (struct sockaddr *)&m_peer_addr;
+    m_peer_addr_len = sizeof(m_peer_addr);
+    auto bytes{recvfrom(m_socket_fd, m_buffer->data(), m_buffer->size(), MSG_TRUNC, _addr, &m_peer_addr_len)};
     if (bytes == -1) {
         logError_strerror(__FILE__, __LINE__, errno);
         return false;
     }
+    if (static_cast<size_t>(bytes) > m_buffer->size()) {
+        GLogger::Write(GLogger::error, __FILE__, __LINE__, "Received UDP datagram was truncated");
+        return false;
+    }
 
+    m_has_peer = true;
     return m_buffer->SetUsed(static_cast<size_t>(bytes));
 }
 
@@ -115,13 +132,19 @@ bool GUdpServer::Receive(GBuffer *dst_buffer) {
         return false;
     }
 
-    auto _addr = (struct sockaddr *)&m_peer_addr;
-    auto bytes{recvfrom(m_socket_fd, dst_buffer->data(), dst_buffer->size(), 0, _addr, &m_peer_addr_len)};
+    auto _addr      = (struct sockaddr *)&m_peer_addr;
+    m_peer_addr_len = sizeof(m_peer_addr);
+    auto bytes{recvfrom(m_socket_fd, dst_buffer->data(), dst_buffer->size(), MSG_TRUNC, _addr, &m_peer_addr_len)};
     if (bytes == -1) {
         logError_strerror(__FILE__, __LINE__, errno);
         return false;
     }
+    if (static_cast<size_t>(bytes) > dst_buffer->size()) {
+        GLogger::Write(GLogger::error, __FILE__, __LINE__, "Received UDP datagram was truncated");
+        return false;
+    }
 
+    m_has_peer = true;
     return dst_buffer->SetUsed(static_cast<size_t>(bytes));
 }
 
@@ -135,13 +158,19 @@ bool GUdpServer::Receive(void *dst_buffer, size_t *dst_bytes) {
         return false;
     }
 
-    auto _addr = (struct sockaddr *)&m_peer_addr;
-    auto bytes{recvfrom(m_socket_fd, dst_buffer, UDP_MAX_SIZE, 0, _addr, &m_peer_addr_len)};
+    auto _addr      = (struct sockaddr *)&m_peer_addr;
+    m_peer_addr_len = sizeof(m_peer_addr);
+    auto bytes{recvfrom(m_socket_fd, dst_buffer, *dst_bytes, MSG_TRUNC, _addr, &m_peer_addr_len)};
     if (bytes == -1) {
         logError_strerror(__FILE__, __LINE__, errno);
         return false;
     }
+    if (static_cast<size_t>(bytes) > *dst_bytes) {
+        GLogger::Write(GLogger::error, __FILE__, __LINE__, "Received UDP datagram was truncated");
+        return false;
+    }
 
+    m_has_peer = true;
     *dst_bytes = static_cast<size_t>(bytes);
     return true;
 }
@@ -150,6 +179,10 @@ bool GUdpServer::Receive(void *dst_buffer, size_t *dst_bytes) {
 bool GUdpServer::Send() {
     if (!m_is_ready) {
         logError_not_ready(__FILE__, __LINE__);
+        return false;
+    }
+    if (!m_has_peer) {
+        GLogger::Write(GLogger::error, __FILE__, __LINE__, "No peer address available for UDP send");
         return false;
     }
 
@@ -167,6 +200,10 @@ bool GUdpServer::Send() {
 bool GUdpServer::Send(GBuffer *src_buffer) {
     if (!m_is_ready) {
         logError_not_ready(__FILE__, __LINE__);
+        return false;
+    }
+    if (!m_has_peer) {
+        GLogger::Write(GLogger::error, __FILE__, __LINE__, "No peer address available for UDP send");
         return false;
     }
     if (src_buffer == nullptr) {
@@ -187,6 +224,10 @@ bool GUdpServer::Send(GBuffer *src_buffer) {
 bool GUdpServer::Send(void *src_buffer, size_t src_bytes) {
     if (!m_is_ready) {
         logError_not_ready(__FILE__, __LINE__);
+        return false;
+    }
+    if (!m_has_peer) {
+        GLogger::Write(GLogger::error, __FILE__, __LINE__, "No peer address available for UDP send");
         return false;
     }
     if (src_buffer == nullptr) {

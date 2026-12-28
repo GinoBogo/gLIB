@@ -21,6 +21,11 @@ class GBuffer {
     /// \brief Frees the allocated buffer memory.
     ~GBuffer();
 
+    GBuffer(const GBuffer&)            = delete;
+    GBuffer& operator=(const GBuffer&) = delete;
+    GBuffer(GBuffer&&)                 = delete;
+    GBuffer& operator=(GBuffer&&)      = delete;
+
     /// \brief Resets the read and write positions without changing the buffer contents.
     void Clear() __attribute__((cold));
 

@@ -9,25 +9,20 @@
 
 #include "GFifo.hpp"
 
+#include <cstdint>
 #include <cstdlib> // free, malloc, size_t
 #include <cstring> // memcpy, memset
+#include <new>
+#include <stdexcept>
 
-typedef union {
-    size_t *size;
-    char   *ptr;
-} size_ptr;
-
-/// \brief Constructs a FIFO with the given payload bytes per slot and depth, or leaves it empty when allocation fails.
+/// \brief Constructs a FIFO with the given payload bytes per slot and depth.
 GFifo::GFifo(size_t bytes, size_t depth) : m_bytes(bytes + sizeof(size_t)), m_depth(depth) {
+    if (bytes == 0 || depth == 0 || m_bytes < bytes || m_bytes > (static_cast<size_t>(-1) / m_depth)) {
+        throw std::invalid_argument("GFifo: invalid size");
+    }
     m_data = static_cast<char *>(std::malloc(m_bytes * m_depth));
     if (m_data == nullptr) {
-        m_iR        = 0;
-        m_iW        = 0;
-        m_free      = 0;
-        m_used      = 0;
-        m_overflow  = 0;
-        m_underflow = 0;
-        return;
+        throw std::bad_alloc();
     }
     zeros();
 }
@@ -65,12 +60,14 @@ void GFifo::ResetMetrics() {
 void GFifo::Clear() {
     const std::lock_guard<std::mutex> lock(m_mutex);
     clear();
+    m_event.notify_all();
 }
 
 /// \brief Clears the ring buffer and fills all memory with zero bytes.
 void GFifo::Zeros() {
     const std::lock_guard<std::mutex> lock(m_mutex);
     zeros();
+    m_event.notify_all();
 }
 
 /// \brief Copies the given bytes into the next free slot and returns whether the push succeeded.
@@ -99,6 +96,9 @@ bool GFifo::Push(void *src_buffer, size_t src_bytes) {
                 ++m_overflow;
             }
         }
+        if (result) {
+            m_event.notify_one();
+        }
     }
     return result;
 }
@@ -113,21 +113,29 @@ bool GFifo::Pop(void *dst_buffer, size_t *dst_bytes) {
         {
             const std::lock_guard<std::mutex> lock(m_mutex);
             if (m_used > 0) {
+                char  *slot = m_data + (m_iR * m_bytes);
+                size_t len  = 0;
+                std::memcpy(&len, slot, sizeof(size_t));
+                if (len > *dst_bytes) {
+                    return false; // item stays queued
+                }
+
                 ++m_free;
                 --m_used;
-
-                char *slot = m_data + (m_iR * m_bytes);
 
                 if (++m_iR == m_depth) {
                     m_iR = 0;
                 }
 
-                std::memcpy(dst_bytes, slot, sizeof(size_t));
-                std::memcpy(dst_buffer, slot + sizeof(size_t), *dst_bytes);
-                result = true;
+                std::memcpy(dst_buffer, slot + sizeof(size_t), len);
+                *dst_bytes = len;
+                result     = true;
             } else {
                 ++m_underflow;
             }
+        }
+        if (result) {
+            m_event.notify_one();
         }
     }
     return result;

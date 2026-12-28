@@ -44,6 +44,11 @@ class GUdpLink {
     /// \brief Destroys the wrapped UDP client or server.
     ~GUdpLink();
 
+    GUdpLink(const GUdpLink&)            = delete;
+    GUdpLink& operator=(const GUdpLink&) = delete;
+    GUdpLink(GUdpLink&&)                 = delete;
+    GUdpLink& operator=(GUdpLink&&)      = delete;
+
     /// \brief Returns whether the wrapped UDP client or server is ready.
     bool is_ready();
 

@@ -61,7 +61,7 @@ void GBuffer::Zeros() {
 
 /// \brief Copies the requested number of bytes from the start of the buffer and advances the read position.
 bool GBuffer::Read(void *dst_buffer, size_t dst_bytes) {
-    if (m_data != nullptr && dst_bytes <= m_size && dst_buffer != nullptr) {
+    if (m_data != nullptr && dst_buffer != nullptr && dst_bytes <= m_used) {
         std::memcpy(dst_buffer, m_data, dst_bytes);
         m_next = m_data + dst_bytes;
         m_rest = m_size - dst_bytes;

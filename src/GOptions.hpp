@@ -10,10 +10,11 @@
 #ifndef GOPTIONS_HPP
 #define GOPTIONS_HPP
 
-#include <any>    // any, any_cast
-#include <list>   // list
-#include <map>    // map
-#include <string> // string
+#include <any>      // any, any_cast
+#include <list>     // list
+#include <map>      // map
+#include <optional> // optional
+#include <string>   // string
 
 /// \brief Manages named configuration options, sections, and pairs for INI-style files.
 class GOptions : public std::map<std::string, std::any> {
@@ -45,11 +46,11 @@ class GOptions : public std::map<std::string, std::any> {
 
     /// \brief Inserts a value into the option map when its type matches T.
     template <typename T>
-    void Insert(const std::string& label, const std::any& value);
+    bool Insert(const std::string& label, const std::any& value);
 
-    /// \brief Returns the value stored under label converted to T, or a default value when it cannot be converted.
+    /// \brief Returns the value stored under label converted to T, or std::nullopt when missing or incompatible.
     template <typename T>
-    T Get(const std::string& label);
+    std::optional<T> Get(const std::string& label);
 
     /// \brief Returns all options as label-value pairs.
     Pairs ToPairs();
@@ -68,92 +69,115 @@ class GOptions : public std::map<std::string, std::any> {
 };
 
 template <typename T>
-void GOptions::Insert(const std::string& label, const std::any& value) {
+bool GOptions::Insert(const std::string& label, const std::any& value) {
     if (value.type() == typeid(T)) {
         this->insert_or_assign(label, std::any_cast<T>(value));
+        return true;
     } else {
         if constexpr (std::is_same_v<T, std::string>) {
             if (value.type() == typeid(const char *)) {
                 this->insert_or_assign(label, std::string(std::any_cast<const char *>(value)));
+                return true;
             }
         } else {
             if (value.type() == typeid(bool)) {
                 this->insert_or_assign(label, static_cast<T>(std::any_cast<bool>(value)));
+                return true;
             } else if (value.type() == typeid(char)) {
                 this->insert_or_assign(label, static_cast<T>(std::any_cast<char>(value)));
+                return true;
             } else if (value.type() == typeid(unsigned char)) {
                 this->insert_or_assign(label, static_cast<T>(std::any_cast<unsigned char>(value)));
+                return true;
             } else if (value.type() == typeid(short)) {
                 this->insert_or_assign(label, static_cast<T>(std::any_cast<short>(value)));
+                return true;
             } else if (value.type() == typeid(unsigned short)) {
                 this->insert_or_assign(label, static_cast<T>(std::any_cast<unsigned short>(value)));
+                return true;
             } else if (value.type() == typeid(int)) {
                 this->insert_or_assign(label, static_cast<T>(std::any_cast<int>(value)));
+                return true;
             } else if (value.type() == typeid(unsigned int)) {
                 this->insert_or_assign(label, static_cast<T>(std::any_cast<unsigned int>(value)));
+                return true;
             } else if (value.type() == typeid(long)) {
                 this->insert_or_assign(label, static_cast<T>(std::any_cast<long>(value)));
+                return true;
             } else if (value.type() == typeid(unsigned long)) {
                 this->insert_or_assign(label, static_cast<T>(std::any_cast<unsigned long>(value)));
+                return true;
             } else if (value.type() == typeid(long long)) {
                 this->insert_or_assign(label, static_cast<T>(std::any_cast<long long>(value)));
+                return true;
             } else if (value.type() == typeid(unsigned long long)) {
                 this->insert_or_assign(label, static_cast<T>(std::any_cast<unsigned long long>(value)));
+                return true;
             } else if (value.type() == typeid(float)) {
                 this->insert_or_assign(label, static_cast<T>(std::any_cast<float>(value)));
+                return true;
             } else if (value.type() == typeid(double)) {
                 this->insert_or_assign(label, static_cast<T>(std::any_cast<double>(value)));
+                return true;
             } else if (value.type() == typeid(long double)) {
                 this->insert_or_assign(label, static_cast<T>(std::any_cast<long double>(value)));
+                return true;
             }
         }
     }
+    return false;
 }
 
 template <typename T>
-T GOptions::Get(const std::string& label) {
-    T type{};
-
+std::optional<T> GOptions::Get(const std::string& label) {
     auto found{this->find(label)};
-    if (found != this->end()) {
-        const auto& value{found->second};
-        if (value.type() == typeid(T)) {
-            type = std::any_cast<T>(value);
-        } else {
-            if constexpr (!std::is_same_v<T, std::string>) {
-                if (value.type() == typeid(bool)) {
-                    type = static_cast<T>(std::any_cast<bool>(value));
-                } else if (value.type() == typeid(char)) {
-                    type = static_cast<T>(std::any_cast<char>(value));
-                } else if (value.type() == typeid(unsigned char)) {
-                    type = static_cast<T>(std::any_cast<unsigned char>(value));
-                } else if (value.type() == typeid(short)) {
-                    type = static_cast<T>(std::any_cast<short>(value));
-                } else if (value.type() == typeid(unsigned short)) {
-                    type = static_cast<T>(std::any_cast<unsigned short>(value));
-                } else if (value.type() == typeid(int)) {
-                    type = static_cast<T>(std::any_cast<int>(value));
-                } else if (value.type() == typeid(unsigned int)) {
-                    type = static_cast<T>(std::any_cast<unsigned int>(value));
-                } else if (value.type() == typeid(long)) {
-                    type = static_cast<T>(std::any_cast<long>(value));
-                } else if (value.type() == typeid(unsigned long)) {
-                    type = static_cast<T>(std::any_cast<unsigned long>(value));
-                } else if (value.type() == typeid(long long)) {
-                    type = static_cast<T>(std::any_cast<long long>(value));
-                } else if (value.type() == typeid(unsigned long long)) {
-                    type = static_cast<T>(std::any_cast<unsigned long long>(value));
-                } else if (value.type() == typeid(float)) {
-                    type = static_cast<T>(std::any_cast<float>(value));
-                } else if (value.type() == typeid(double)) {
-                    type = static_cast<T>(std::any_cast<double>(value));
-                } else if (value.type() == typeid(long double)) {
-                    type = static_cast<T>(std::any_cast<long double>(value));
-                }
-            }
+    if (found == this->end()) {
+        return std::nullopt;
+    }
+
+    const auto& value{found->second};
+    if (value.type() == typeid(T)) {
+        return std::any_cast<T>(value);
+    }
+
+    if constexpr (std::is_same_v<T, std::string>) {
+        if (value.type() == typeid(const char *)) {
+            return std::string(std::any_cast<const char *>(value));
+        }
+        return std::nullopt;
+    } else {
+        if (value.type() == typeid(bool)) {
+            return static_cast<T>(std::any_cast<bool>(value));
+        } else if (value.type() == typeid(char)) {
+            return static_cast<T>(std::any_cast<char>(value));
+        } else if (value.type() == typeid(unsigned char)) {
+            return static_cast<T>(std::any_cast<unsigned char>(value));
+        } else if (value.type() == typeid(short)) {
+            return static_cast<T>(std::any_cast<short>(value));
+        } else if (value.type() == typeid(unsigned short)) {
+            return static_cast<T>(std::any_cast<unsigned short>(value));
+        } else if (value.type() == typeid(int)) {
+            return static_cast<T>(std::any_cast<int>(value));
+        } else if (value.type() == typeid(unsigned int)) {
+            return static_cast<T>(std::any_cast<unsigned int>(value));
+        } else if (value.type() == typeid(long)) {
+            return static_cast<T>(std::any_cast<long>(value));
+        } else if (value.type() == typeid(unsigned long)) {
+            return static_cast<T>(std::any_cast<unsigned long>(value));
+        } else if (value.type() == typeid(long long)) {
+            return static_cast<T>(std::any_cast<long long>(value));
+        } else if (value.type() == typeid(unsigned long long)) {
+            return static_cast<T>(std::any_cast<unsigned long long>(value));
+        } else if (value.type() == typeid(float)) {
+            return static_cast<T>(std::any_cast<float>(value));
+        } else if (value.type() == typeid(double)) {
+            return static_cast<T>(std::any_cast<double>(value));
+        } else if (value.type() == typeid(long double)) {
+            return static_cast<T>(std::any_cast<long double>(value));
         }
     }
-    return type;
+
+    return std::nullopt;
 }
 
 #endif // GOPTIONS_HPP

@@ -32,7 +32,7 @@ class GCircularBuffer {
 
    public:
     /// \brief Constructs a buffer with N slots, where N must be a power of two.
-    explicit GCircularBuffer() : m_buffer(N), m_size(N) { static_assert((N & (N - 1)) == 0, "Buffer size must be a power of 2"); }
+    explicit GCircularBuffer() : m_buffer(N), m_size(N) { static_assert(N > 0 && (N & (N - 1)) == 0, "Buffer size must be a power of 2"); }
 
     /// \brief Adds a default-constructed element and returns whether the buffer was not full.
     bool push() {

@@ -64,35 +64,33 @@ bool GUdpLink<T>::is_ready() {
 /// \brief Sends a query, waits for the reply, and invokes func with the reply contents.
 template <typename T>
 bool GUdpLink<T>::SendQuery_WaitReply(WorkerFunc func, WorkerArgs args) {
-    auto check{false};
     if constexpr (std::is_same_v<T, MASTER>) {
         auto udp_client{static_cast<GUdpClient *>(m_udp_link)};
-
-        check = udp_client->Send(args.query_buffer);
-        check = check & udp_client->Receive(args.reply_buffer);
-        check = check & func(args);
+        if (udp_client == nullptr) {
+            return false;
+        }
+        return udp_client->Send(args.query_buffer) && udp_client->Receive(args.reply_buffer) && func(args);
     }
     if constexpr (std::is_same_v<T, SLAVE>) {
         logError_invalid_call(__FILE__, __LINE__, "SLAVE", __func__);
     }
-    return check;
+    return false;
 }
 
 /// \brief Waits for a query, invokes func with the query contents, and sends the reply.
 template <typename T>
 bool GUdpLink<T>::WaitQuery_SendReply(WorkerFunc func, WorkerArgs args) {
-    auto check{false};
     if constexpr (std::is_same_v<T, SLAVE>) {
         auto udp_server{static_cast<GUdpServer *>(m_udp_link)};
-
-        check = udp_server->Receive(args.query_buffer);
-        check = check & func(args);
-        check = check & udp_server->Send(args.reply_buffer);
+        if (udp_server == nullptr) {
+            return false;
+        }
+        return udp_server->Receive(args.query_buffer) && func(args) && udp_server->Send(args.reply_buffer);
     }
     if constexpr (std::is_same_v<T, MASTER>) {
         logError_invalid_call(__FILE__, __LINE__, "MASTER", __func__);
     }
-    return check;
+    return false;
 }
 
 template class GUdpLink<MASTER>;

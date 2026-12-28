@@ -11,6 +11,8 @@
 
 #include <fmt/format.h> // format
 
+#include <stdexcept>
+
 #include "GLogger.hpp"         // LOG_WRITE, error, info, trace
 #include "GThreadPriority.hpp" // get_priority, get_priority_range, set_priority
 
@@ -20,6 +22,10 @@
 /// \brief Creates two buffers and starts the worker thread.
 GPingPong::GPingPong(size_t chunk_bytes, size_t chunks_number, StreamType stream_type, WorkerFunc worker_func, std::any *user_data)
     : m_chunk_bytes{chunk_bytes}, m_chunks_number{chunks_number}, m_stream_type{stream_type} {
+    if (m_chunk_bytes == 0 || m_chunks_number == 0 || m_chunks_number > (static_cast<size_t>(-1) / m_chunk_bytes)) {
+        throw std::invalid_argument("GPingPong: invalid buffer size");
+    }
+
     m_buffer_pair[0].focus = new GBuffer(m_chunk_bytes * m_chunks_number);
     m_buffer_pair[0].after = new GBuffer(m_chunk_bytes * m_chunks_number);
     m_buffer_pair[1].focus = m_buffer_pair[0].after;
@@ -39,16 +45,27 @@ GPingPong::GPingPong(size_t chunk_bytes, size_t chunks_number, StreamType stream
     m_worker_args.user_data      = user_data;
     m_worker_func                = worker_func;
 
-    auto t_loop = [](ThreadArgs *t_args, WorkerArgs *w_args, WorkerFunc w_func) {
-        while (!t_args->thread_exit->load()) {
-            std::unique_lock<std::mutex> lock(*t_args->thread_mutex);
-            t_args->thread_order->wait(lock, [t_args] { return t_args->thread_exit->load() || t_args->thread_busy->load(); });
+    if (m_stream_type == READER) { // fill both buffers before the first Read()
+        for (auto *buf : {m_buffer_pair[0].focus, m_buffer_pair[0].after}) {
+            m_worker_args.buffer = buf;
+            m_worker_func(&m_worker_args);
+            ++m_buffer_counter;
+        }
+    }
 
-            if (!t_args->thread_exit->load()) {
-                w_func(w_args);
-                ++(*w_args->buffer_counter);
+    auto t_loop = [](ThreadArgs *t_args, WorkerArgs *w_args, WorkerFunc w_func) {
+        std::unique_lock<std::mutex> lock(*t_args->thread_mutex);
+        while (true) {
+            t_args->thread_order->wait(lock, [t_args] { return t_args->thread_exit->load() || t_args->thread_busy->load(); });
+            if (!t_args->thread_busy->load()) {
+                break; // exit requested and no work pending
             }
+            lock.unlock(); // do not hold the mutex during I/O
+            w_func(w_args);
+            ++(*w_args->buffer_counter);
+            lock.lock();
             t_args->thread_busy->store(false);
+            t_args->thread_order->notify_all();
         }
     };
 
@@ -58,10 +75,16 @@ GPingPong::GPingPong(size_t chunk_bytes, size_t chunks_number, StreamType stream
 /// \brief Stops and joins the worker thread, then frees both buffers.
 GPingPong::~GPingPong() {
     {
-        std::lock_guard<std::mutex> lock(m_thread_mutex);
+        std::unique_lock<std::mutex> lock(m_thread_mutex);
+        m_thread_order.wait(lock, [this] { return !m_thread_busy.load(); });
+        auto *focus = m_buffer_pair[m_buffer_pair_id].focus;
+        if (m_stream_type == WRITER && focus != nullptr && focus->used() > 0) { // flush the partial buffer
+            m_worker_args.buffer = focus;
+            m_thread_busy        = true;
+        }
         m_thread_exit = true;
     }
-    m_thread_order.notify_one();
+    m_thread_order.notify_all();
 
     if (m_thread_loop.joinable()) {
         m_thread_loop.join();
@@ -115,34 +138,32 @@ bool GPingPong::Write(void *src_buffer, size_t src_bytes) {
 
 template <typename T>
 bool GPingPong::UseNext(void *buffer, size_t bytes) {
-    auto error_raised{false};
-    auto toggle_buffer{false};
+    auto  toggle_buffer{false};
+    auto *_focus{m_buffer_pair[m_buffer_pair_id].focus};
+    auto *_after{m_buffer_pair[m_buffer_pair_id].after};
 
-    auto _focus{m_buffer_pair[m_buffer_pair_id].focus};
-    auto _after{m_buffer_pair[m_buffer_pair_id].after};
-
-    if constexpr (std::is_same_v<T, bool>) {
-        error_raised = !_focus->ReadNext(buffer, bytes, &toggle_buffer);
-    } else {
-        error_raised = !_focus->WriteNext(buffer, bytes, &toggle_buffer);
+    // Last chunk of this buffer: wait for the worker BEFORE consuming it
+    if (_focus->rest() == bytes) {
+        std::unique_lock<std::mutex> lock(m_thread_mutex);
+        m_thread_order.wait(lock, [this] { return !m_thread_busy.load(); });
     }
-    if (toggle_buffer) {
+
+    bool ok;
+    if constexpr (std::is_same_v<T, bool>) {
+        ok = _focus->ReadNext(buffer, bytes, &toggle_buffer);
+    } else {
+        ok = _focus->WriteNext(buffer, bytes, &toggle_buffer);
+    }
+
+    if (ok && toggle_buffer) {
         {
             std::lock_guard<std::mutex> lock(m_thread_mutex);
-            if (!m_thread_busy) {
-                m_worker_args.buffer = _focus;
-                m_thread_busy        = true;
-            } else {
-                error_raised = true;
-                LOG_WRITE(error, "<producer> faster than <consumer>");
-            }
+            m_worker_args.buffer = _focus;
+            m_thread_busy        = true;
         }
-        if (!error_raised) {
-            m_thread_order.notify_one();
-
-            _after->Clear();
-            m_buffer_pair_id = !m_buffer_pair_id;
-        }
+        m_thread_order.notify_all();
+        _after->Clear();
+        m_buffer_pair_id = !m_buffer_pair_id;
     }
-    return !error_raised;
+    return ok;
 }

@@ -9,9 +9,11 @@
 
 #include "GUdpClient.hpp"
 
-#include <netdb.h>   // addrinfo, freeaddrinfo, gai_strerror, getaddrinfo
-#include <strings.h> // bzero
-#include <unistd.h>  // close
+#include <netdb.h>      // addrinfo, freeaddrinfo, gai_strerror, getaddrinfo
+#include <strings.h>    // bzero
+#include <sys/socket.h> // MSG_TRUNC, setsockopt, SOL_SOCKET, SO_RCVTIMEO
+#include <sys/time.h>   // timeval
+#include <unistd.h>     // close
 
 #include <cstring> // size_t, strerror, strlen
 
@@ -33,7 +35,7 @@ static void logError_gai_strerror(const char *file, size_t line, int error_code)
 }
 
 /// \brief Connects to the remote address and port and allocates a maximum-size datagram buffer.
-GUdpClient::GUdpClient(const std::string& remote_addr, uint16_t remote_port) {
+GUdpClient::GUdpClient(const std::string& remote_addr, uint16_t remote_port, uint32_t recv_timeout_ms) {
     struct addrinfo  hints{};
     struct addrinfo *res{nullptr};
 
@@ -59,6 +61,15 @@ GUdpClient::GUdpClient(const std::string& remote_addr, uint16_t remote_port) {
     if (m_socket_fd == -1) {
         logError_strerror(__FILE__, __LINE__, errno);
         goto free_and_exit;
+    }
+
+    if (recv_timeout_ms > 0) {
+        timeval tv{};
+        tv.tv_sec  = static_cast<time_t>(recv_timeout_ms / 1000);
+        tv.tv_usec = static_cast<suseconds_t>((recv_timeout_ms % 1000) * 1000);
+        if (setsockopt(m_socket_fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) == -1) {
+            logError_strerror(__FILE__, __LINE__, errno);
+        }
     }
 
     if (connect(m_socket_fd, res->ai_addr, res->ai_addrlen) == -1) {
@@ -95,9 +106,13 @@ bool GUdpClient::Receive() {
         return false;
     }
 
-    auto bytes{recv(m_socket_fd, m_buffer->data(), m_buffer->size(), 0)};
+    auto bytes{recv(m_socket_fd, m_buffer->data(), m_buffer->size(), MSG_TRUNC)};
     if (bytes == -1) {
         logError_strerror(__FILE__, __LINE__, errno);
+        return false;
+    }
+    if (static_cast<size_t>(bytes) > m_buffer->size()) {
+        GLogger::Write(GLogger::error, __FILE__, __LINE__, "Received UDP datagram was truncated");
         return false;
     }
 
@@ -114,9 +129,13 @@ bool GUdpClient::Receive(GBuffer *dst_buffer) {
         return false;
     }
 
-    auto bytes{recv(m_socket_fd, dst_buffer->data(), dst_buffer->size(), 0)};
+    auto bytes{recv(m_socket_fd, dst_buffer->data(), dst_buffer->size(), MSG_TRUNC)};
     if (bytes == -1) {
         logError_strerror(__FILE__, __LINE__, errno);
+        return false;
+    }
+    if (static_cast<size_t>(bytes) > dst_buffer->size()) {
+        GLogger::Write(GLogger::error, __FILE__, __LINE__, "Received UDP datagram was truncated");
         return false;
     }
 
@@ -133,9 +152,13 @@ bool GUdpClient::Receive(void *dst_buffer, size_t *dst_bytes) {
         return false;
     }
 
-    auto bytes{recv(m_socket_fd, dst_buffer, UDP_MAX_SIZE, 0)};
+    auto bytes{recv(m_socket_fd, dst_buffer, *dst_bytes, MSG_TRUNC)};
     if (bytes == -1) {
         logError_strerror(__FILE__, __LINE__, errno);
+        return false;
+    }
+    if (static_cast<size_t>(bytes) > *dst_bytes) {
+        GLogger::Write(GLogger::error, __FILE__, __LINE__, "Received UDP datagram was truncated");
         return false;
     }
 
