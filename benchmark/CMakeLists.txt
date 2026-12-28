@@ -2,6 +2,11 @@ cmake_minimum_required(VERSION 3.17)
 
 set(COMPILER "clang")
 
+# benchmarks are meaningless without optimizations
+if (NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE "Release")
+endif()
+
 if (COMPILER STREQUAL "clang")
     if (${CMAKE_HOST_SYSTEM_NAME} STREQUAL "Windows")
         set(CMAKE_C_COMPILER "clang.exe")
@@ -86,3 +91,7 @@ add_executable(BM_memset_vs_gb_zeros
 BM_memset_vs_gb_zeros.cpp
 )
 target_link_libraries(BM_memset_vs_gb_zeros benchmark gLIB)
+
+# GUtils functions are inline, so the flag goes on the target which includes them
+# (the binary will require a CPU like the build machine)
+target_compile_options(BM_memset_vs_gb_zeros PRIVATE -march=native)

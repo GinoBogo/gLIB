@@ -11,6 +11,7 @@
 #define GB_UTILS_H
 
 #include <cstddef> // size_t
+#include <cstdint> // uint16_t, uint32_t, uint64_t
 
 // *****************************************************************************
 // *****************************************************************************
@@ -417,14 +418,181 @@
 // *****************************************************************************
 // *****************************************************************************
 
+// Hand-written block copy/fill (GCC and Clang), no calls to the C library.
+
+#if defined(__clang__)
+#define GB_NO_LIBCALL __attribute__((no_builtin("memcpy", "memmove", "memset")))
+#elif defined(__GNUC__)
+#define GB_NO_LIBCALL __attribute__((optimize("no-tree-loop-distribute-patterns")))
+#else
+#error "GUtils requires GCC or Clang"
+#endif
+
+#if defined(__AVX2__)
+#define GB_VEC_SIZE 32
+#else
+#define GB_VEC_SIZE 16
+#endif
+
+// x86-64: large blocks use the CPU string instructions, fast on recent processors
+#if defined(__x86_64__) && !defined(GB_REP_THRESHOLD)
+#define GB_REP_THRESHOLD 8192
+#endif
+
+namespace gb_detail {
+
+    // types which are allowed to alias any object
+    typedef uint16_t      u16 __attribute__((may_alias));
+    typedef uint32_t      u32 __attribute__((may_alias));
+    typedef uint64_t      u64 __attribute__((may_alias));
+    typedef unsigned char vec __attribute__((vector_size(GB_VEC_SIZE), may_alias));
+
+    // packed: the access may be unaligned (kept even when T is a template argument)
+    template <typename T>
+    struct __attribute__((packed, may_alias)) raw {
+        T v;
+    };
+
+    template <typename T>
+    inline T load(const unsigned char *p) {
+        return reinterpret_cast<const raw<T> *>(p)->v;
+    }
+
+    template <typename T>
+    inline void store(unsigned char *p, const T& v) {
+        reinterpret_cast<raw<T> *>(p)->v = v;
+    }
+
+    // copies len bytes, sizeof(T) <= len <= 2 * sizeof(T), with two overlapping moves
+    template <typename T>
+    inline void copy_ends(unsigned char *d, const unsigned char *s, size_t len) {
+        const T head = load<T>(s);
+        const T tail = load<T>(s + len - sizeof(T));
+        store<T>(d, head);
+        store<T>(d + len - sizeof(T), tail);
+    }
+
+    template <typename T>
+    inline void fill_ends(unsigned char *d, const T& v, size_t len) {
+        store<T>(d, v);
+        store<T>(d + len - sizeof(T), v);
+    }
+
+} // namespace gb_detail
+
 /// \brief Copies len bytes from src to dst and returns without doing anything when either pointer is null.
-void gb_memcpy(void *dst, void *src, size_t len);
+/// \note  The two buffers must not overlap.
+GB_NO_LIBCALL inline void gb_memcpy(void *dst, const void *src, size_t len) {
+    using namespace gb_detail;
+    if (dst == nullptr || src == nullptr) {
+        return;
+    }
+    unsigned char       *d = static_cast<unsigned char *>(dst);
+    const unsigned char *s = static_cast<const unsigned char *>(src);
+    const size_t         V = sizeof(vec);
+
+    if (len < V) {
+#if GB_VEC_SIZE == 32
+        if (len >= 16) {
+            typedef unsigned char v16 __attribute__((vector_size(16), may_alias));
+            copy_ends<v16>(d, s, len);
+            return;
+        }
+#endif
+        if (len >= 8)
+            copy_ends<u64>(d, s, len);
+        else if (len >= 4)
+            copy_ends<u32>(d, s, len);
+        else if (len >= 2)
+            copy_ends<u16>(d, s, len);
+        else if (len == 1)
+            *d = *s;
+        return;
+    }
+    if (len <= 2 * V) {
+        copy_ends<vec>(d, s, len);
+        return;
+    }
+#if defined(GB_REP_THRESHOLD)
+    if (len >= GB_REP_THRESHOLD) {
+        __asm__ __volatile__("rep movsb" : "+D"(d), "+S"(s), "+c"(len) : : "memory");
+        return;
+    }
+#endif
+    store<vec>(d, load<vec>(s)); // head, then continue with d + i aligned
+    size_t i = V - (reinterpret_cast<uintptr_t>(d) & (V - 1));
+    for (; len - i > 4 * V; i += 4 * V) {
+        const vec a = load<vec>(s + i), b = load<vec>(s + i + V);
+        const vec c = load<vec>(s + i + 2 * V), e = load<vec>(s + i + 3 * V);
+        store<vec>(d + i, a);
+        store<vec>(d + i + V, b);
+        store<vec>(d + i + 2 * V, c);
+        store<vec>(d + i + 3 * V, e);
+    }
+    for (; len - i > V; i += V) {
+        store<vec>(d + i, load<vec>(s + i));
+    }
+    store<vec>(d + len - V, load<vec>(s + len - V)); // tail
+}
 
 /// \brief Fills len bytes of dst with val and returns without doing anything when dst is null.
-void gb_memset(void *dst, char val, size_t len);
+GB_NO_LIBCALL inline void gb_memset(void *dst, char val, size_t len) {
+    using namespace gb_detail;
+    if (dst == nullptr) {
+        return;
+    }
+    unsigned char      *d = static_cast<unsigned char *>(dst);
+    const unsigned char c = static_cast<unsigned char>(val);
+    const size_t        V = sizeof(vec);
 
-/// \brief Fills len bytes of dst with zeros.
-void gb_zeros(void *dst, size_t len);
+    if (len < V) {
+        const u64 x = 0x0101010101010101ULL * c;
+#if GB_VEC_SIZE == 32
+        if (len >= 16) {
+            fill_ends<u64>(d, x, 16);
+            fill_ends<u64>(d + len - 16, x, 16);
+            return;
+        }
+#endif
+        if (len >= 8)
+            fill_ends<u64>(d, x, len);
+        else if (len >= 4)
+            fill_ends<u32>(d, static_cast<u32>(x), len);
+        else if (len >= 2)
+            fill_ends<u16>(d, static_cast<u16>(x), len);
+        else if (len == 1)
+            *d = c;
+        return;
+    }
+    const vec v = vec{} + c; // c in every lane
+    if (len <= 2 * V) {
+        fill_ends<vec>(d, v, len);
+        return;
+    }
+#if defined(GB_REP_THRESHOLD)
+    if (len >= GB_REP_THRESHOLD) {
+        __asm__ __volatile__("rep stosb" : "+D"(d), "+c"(len) : "a"(c) : "memory");
+        return;
+    }
+#endif
+    store<vec>(d, v); // head, then continue with d + i aligned
+    size_t i = V - (reinterpret_cast<uintptr_t>(d) & (V - 1));
+    for (; len - i > 4 * V; i += 4 * V) {
+        store<vec>(d + i, v);
+        store<vec>(d + i + V, v);
+        store<vec>(d + i + 2 * V, v);
+        store<vec>(d + i + 3 * V, v);
+    }
+    for (; len - i > V; i += V) {
+        store<vec>(d + i, v);
+    }
+    store<vec>(d + len - V, v); // tail
+}
+
+/// \brief Fills len bytes of dst with zeros and returns without doing anything when dst is null.
+inline void gb_zeros(void *dst, size_t len) {
+    gb_memset(dst, 0, len);
+}
 
 #endif // GB_UTILS_H
 

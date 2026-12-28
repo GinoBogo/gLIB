@@ -39,72 +39,7 @@
          LOWER ADDRESS
  */
 
-// *****************************************************************************
-// *****************************************************************************
-// SEGMENT Functions
-// *****************************************************************************
-// *****************************************************************************
-
-// NOTE not all compilers support the __attribute__((fallthrough))
-#define FALL_THROUGH /* fall through */
-
-// Duff's Device (loop unrolling without leftover extra code)
-#define DUFF_DEVICE(x) \
-    case 7:            \
-        _dst[i] = x;   \
-        ++i;           \
-        FALL_THROUGH;  \
-    case 6:            \
-        _dst[i] = x;   \
-        ++i;           \
-        FALL_THROUGH;  \
-    case 5:            \
-        _dst[i] = x;   \
-        ++i;           \
-        FALL_THROUGH;  \
-    case 4:            \
-        _dst[i] = x;   \
-        ++i;           \
-        FALL_THROUGH;  \
-    case 3:            \
-        _dst[i] = x;   \
-        ++i;           \
-        FALL_THROUGH;  \
-    case 2:            \
-        _dst[i] = x;   \
-        ++i;           \
-        FALL_THROUGH;  \
-    case 1:            \
-        _dst[i] = x;   \
-        ++i;
-
-/// \brief Copies len bytes from src to dst and returns without doing anything when either pointer is null.
-void gb_memcpy(void *dst, void *src, size_t len) {
-    if (dst == nullptr || src == nullptr) {
-        return;
-    }
-    char       *_dst = static_cast<char *>(dst);
-    const char *_src = static_cast<const char *>(src);
-    for (size_t i = 0; i < len; ++i) {
-        _dst[i] = _src[i];
-    }
-}
-
-/// \brief Fills len bytes of dst with val and returns without doing anything when dst is null.
-void gb_memset(void *dst, char val, size_t len) {
-    if (dst == nullptr) {
-        return;
-    }
-    char *_dst = static_cast<char *>(dst);
-    for (size_t i = 0; i < len; ++i) {
-        _dst[i] = val;
-    }
-}
-
-/// \brief Fills len bytes of dst with zeros.
-void gb_zeros(void *dst, size_t len) {
-    gb_memset(dst, 0, len);
-}
+// gb_memcpy, gb_memset and gb_zeros are defined inline in GUtils.hpp
 
 /* *****************************************************************************
  End of File
