@@ -1,9 +1,0 @@
-.cache
-.vscode
-.gitignore
-.DS_Store
-
-libs
-
-benchmark/build
-test/build
